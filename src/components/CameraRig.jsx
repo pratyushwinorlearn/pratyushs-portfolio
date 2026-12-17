@@ -5,8 +5,8 @@ import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
 import { groundHeight, outsideRoom } from '../utils/lunarTerrain.js'
 
-const STAND_EYE_OFFSET = 0.8
-const CROUCH_EYE_OFFSET = -0.15
+const STAND_EYE_OFFSET = 0.72
+const CROUCH_EYE_OFFSET = 0.37
 const SIT_EYE_OFFSET = 0.5
 
 const SOFA_EYE_OFFSET = -0.6
