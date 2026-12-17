@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react'
 import { Html, useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { groundHeight } from '../utils/lunarTerrain.js'
 
 const defaultCrowbarPos = new THREE.Vector3(-1.821, 0.895, -3.376)
 const triggerRadius = 1.2
@@ -32,7 +33,8 @@ export default function InteractiveCrowbar({ playerState }) {
 
         // Drop it cleanly on the floor right in front of the player's current position
         const dropPos = playerState.position.clone()
-        dropPos.y = 0.05 // Floor level height
+        const ground = groundHeight(dropPos.x, dropPos.z)
+        dropPos.y = Number.isFinite(ground) ? ground + .054 : .05
         setCurrentPos(dropPos)
       }
     }

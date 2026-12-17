@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 
 import Room from './components/Room.jsx'
+import LunarSurface from './components/LunarSurface.jsx'
 import Player from './components/Player.jsx'
 import CameraRig from './components/CameraRig.jsx'
 import { createPlayerState } from './utils/playerState.js'
@@ -212,17 +213,6 @@ function RoomWall() {
         </group>
       </group>
     </group>
-  )
-}
-
-function LunarSurface() {
-  const moonTexture = useTexture('/moon-texture.jpg')
-  moonTexture.wrapS = moonTexture.wrapT = THREE.MirroredRepeatWrapping
-  moonTexture.repeat.set(30, 30)
-  return (
-    <RigidBody type="fixed" colliders="cuboid" position={[0, -0.004, 0]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[1000, 1000]} /><meshStandardMaterial map={moonTexture} color="#aaaaaa" /></mesh>
-    </RigidBody>
   )
 }
 

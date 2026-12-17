@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { PointerLockControls } from '@react-three/drei'
 import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
+import { groundHeight, outsideRoom } from '../utils/lunarTerrain.js'
 
 const STAND_EYE_OFFSET = 0.8
 const CROUCH_EYE_OFFSET = -0.15
@@ -154,6 +155,9 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
       .addScaledVector(forward, -currentDistance.current)
 
     finalPos.y += targetTppHeight * (currentDistance.current / targetTppDistance)
+    if (outsideRoom(headPos)) {
+      finalPos.y = Math.max(finalPos.y, groundHeight(finalPos.x, finalPos.z) + .2)
+    }
 
     if (!isNaN(finalPos.x) && !isNaN(finalPos.y) && !isNaN(finalPos.z)) {
       camera.position.copy(finalPos)

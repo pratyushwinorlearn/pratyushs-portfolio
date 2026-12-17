@@ -4,6 +4,7 @@ import { RigidBody, CapsuleCollider, useRapier } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import CharacterMesh from './CharacterMesh'
+import { groundHeight, outsideRoom } from '../utils/lunarTerrain.js'
 
 const SPEED = 1.6 
 const CROUCH_SPEED = 0.8 
@@ -16,7 +17,7 @@ const CROUCH_EYE_OFFSET = -0.15
 
 export default function Player({ playerState, rigidBodyRef, colliderRef }) {
   const { camera } = useThree()
-  const { world } = useRapier()
+  const { world, isPaused } = useRapier()
 
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
 
@@ -109,6 +110,9 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
       return 
     }
 
+    // Don't queue a fall through the surface while the physics world is paused.
+    if (isPaused) return
+
     if (standUpGraceTimer.current > 0) {
       standUpGraceTimer.current -= delta;
       const pos = rb.translation();
@@ -149,7 +153,7 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
     const isSpawnGrace = spawnGraceTimer.current < 0.5
 
     const pos = rb.translation()
-    const isOutside = pos.z > -1.5 || pos.x > 4.5 || pos.x < -3.0 || pos.z < -6.5
+    const isOutside = outsideRoom(pos)
     
     const activeGravity = isOutside ? (GRAVITY / 6) : GRAVITY
     
@@ -181,6 +185,12 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
     virtualPos.current.x += corrected.x
     virtualPos.current.y += corrected.y
     virtualPos.current.z += corrected.z
+
+    // Several render frames can accumulate motion before Rapier advances.
+    if (isOutside) {
+      const p = virtualPos.current
+      p.y = Math.max(p.y, groundHeight(p.x, p.z) + CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS)
+    }
 
     rb.setNextKinematicTranslation(virtualPos.current)
     playerState.position.set(virtualPos.current.x, virtualPos.current.y, virtualPos.current.z)
