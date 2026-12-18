@@ -4,13 +4,12 @@ import { Vector3 } from 'three'
 import { groundHeight } from '../utils/lunarTerrain.js'
 import { landingSite } from '../utils/pragyanRoute.js'
 
-export default function Sunlight({direction, playerState}) {
+export default function Sunlight({direction, playerState, shadowSize}) {
   const light = useRef()
   const target = useMemo(()=>new Vector3(),[])
   const offset = useMemo(()=>new Vector3(...direction),[direction])
   const site = useMemo(()=>new Vector3(landingSite.x,groundHeight(landingSite.x,landingSite.z),landingSite.z),[])
-  const touch = typeof window !== 'undefined' && navigator.maxTouchPoints > 0
-  const mapSize = touch ? 1024 : 2048
+  const mapSize = shadowSize || 512
 
   useFrame(()=>{
     const sun = light.current
@@ -43,7 +42,7 @@ export default function Sunlight({direction, playerState}) {
     }
   })
 
-  return <directionalLight ref={light} position={direction} intensity={1.5} castShadow
+  return <directionalLight ref={light} position={direction} intensity={1.5} castShadow={shadowSize > 0}
     shadow-mapSize={[mapSize,mapSize]} shadow-normalBias={.014} shadow-bias={-.0001}
     shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10}
     shadow-camera-near={80} shadow-camera-far={170} />

@@ -1,0 +1,66 @@
+.scene-shortcuts {
+  position:absolute; bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));
+  left:max(16px,calc(env(safe-area-inset-left) + 8px)); z-index:2147483647; display:flex; gap:8px;
+  color:#dedede; font:13px/1.35 Plex,monospace;
+}
+.scene-shortcuts button {
+  font:inherit; color:inherit; background:#080b10ba; border:1px solid #ffffff38;
+  padding:8px 10px; border-radius:5px; cursor:pointer; touch-action:manipulation;
+}
+.scene-shortcuts button:is(:hover,:focus-visible) { border-color:#89eed9; color:#fff; background:#18252a }
+.scene-shortcuts kbd { color:#b3b8b9; font:inherit }
+.portfolio-panel {
+  position:fixed; width:min(1000px,calc(100% - 48px)); height:min(780px,calc(100% - 48px));
+  margin:auto; padding:0; box-sizing:border-box; max-height:none; max-width:none;
+  border:1px solid #77817e; border-radius:12px; overflow:hidden; color:#eee;
+  background:#121819; font:15px/1.5 "Segoe UI",sans-serif;
+}
+.portfolio-panel[open] { display:flex; flex-direction:column }
+.portfolio-panel::backdrop { background:#0009 }
+.portfolio-panel-header {
+  flex:none; display:flex; align-items:center; justify-content:space-between;
+  padding:12px 20px; gap:12px; border-bottom:1px solid #ffffff24; background:#1d2526;
+}
+.portfolio-panel-header button, .quick-intro a {
+  font:inherit; color:#eceeed; background:#ffffff0c; border:1px solid #ffffff32;
+  border-radius:5px; padding:8px 12px; cursor:pointer; text-decoration:none;
+}
+.portfolio-panel :focus-visible { outline:2px solid #88ead3; outline-offset:2px }
+.portfolio-panel-body { flex:1; min-height:0; overflow:auto; padding:clamp(20px,4vw,42px); overscroll-behavior:contain }
+.quick-intro h1 { font:normal clamp(34px,5vw,54px)/1 Georgia,serif; margin:0 0 10px; letter-spacing:-.04em }
+.quick-intro p { margin:0 0 16px; color:#c3cfcd }
+.quick-intro nav { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:28px }
+.quick-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)); gap:14px }
+.quick-grid button {
+  border:1px solid #ffffff24; background:#1c2526; color:#fff; border-radius:7px;
+  overflow:hidden; padding:0; text-align:left; font:inherit; cursor:pointer;
+  display:flex; flex-direction:column; align-items:stretch;
+}
+.quick-grid button:hover { border-color:#82c9b6 }
+.quick-grid img { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:#0d1114 }
+.quick-card-copy { display:flex; flex-direction:column; gap:5px; padding:14px }
+.quick-card-copy small { color:#88c8b7; font-size:12px }
+.quick-card-copy strong { font-size:21px; letter-spacing:-.02em }
+.quick-card-copy span { color:#c7d0cf; line-height:1.4 }
+.quick-study { flex:1; min-height:0 }
+.graphics-presets { max-width:700px }
+.graphics-presets h2 { font-size:28px; margin:0 }
+.graphics-presets p { color:#b8c4c3 }
+.graphics-presets fieldset { border:0; padding:0; margin:22px 0; display:grid; gap:10px }
+.graphics-presets label { display:flex; align-items:center; gap:14px; border:1px solid #ffffff26; padding:14px; border-radius:6px; cursor:pointer }
+.graphics-presets label:has(input:checked) { border-color:#8cdec9; background:#253731 }
+.graphics-presets label span { display:flex; flex-direction:column; gap:3px }
+.graphics-presets small { color:#bac4c2; font-size:14px }
+.graphics-presets input { accent-color:#89e4c9 }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap }
+@media (pointer:coarse) {
+  .scene-shortcuts { bottom:max(8px,env(safe-area-inset-bottom)); left:max(8px,env(safe-area-inset-left)) }
+  .scene-shortcuts button { min-height:44px }
+  .scene-shortcuts kbd { display:none }
+}
+@media (max-height:600px),(max-width:600px) {
+  .portfolio-panel { width:calc(100% - 18px); height:calc(100% - 18px); border-radius:8px }
+  .portfolio-panel-header { padding:6px 12px; font-size:13px }
+  .portfolio-panel-header button { min-height:38px }
+  .portfolio-panel-body { padding:18px }
+}

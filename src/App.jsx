@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, Suspense, useMemo } from 'react' 
+import { useEffect, useRef, useState, Suspense, useMemo, lazy } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Physics, RigidBody } from '@react-three/rapier'
 import { useTexture, Environment, useGLTF, Text, AdaptiveDpr, AdaptiveEvents, useProgress } from '@react-three/drei' 
@@ -19,10 +19,13 @@ import UserCursor from './components/UserCursor.jsx'
 import InteractiveCrowbar from './components/InteractiveCrowbar.jsx'
 import MobileGamepad from './components/MobileGamepad.jsx'
 import MobileFullscreen from './components/MobileFullscreen.jsx'
+import { resolveGraphics, savedGraphics } from './utils/graphics.js'
+import './components/quick-access.css'
 
 import { advance, fail, ready } from './boot'
 
 const gallery = new THREE.Vector3(-2.6, 0, -4.4)
+const QuickAccess = lazy(() => import('./components/QuickAccess.jsx'))
 
 function LoadingProgress() {
   const { loaded, total, active, errors } = useProgress()
@@ -365,6 +368,13 @@ export default function App() {
   const [hasLoaded, setHasLoaded] = useState(false) 
   const [isTouchDevice, setIsTouchDevice] = useState(false)
   const [isPortrait, setIsPortrait] = useState(false)
+  const [quality, setQuality] = useState(savedGraphics)
+  const [panel, setPanel] = useState(null)
+  const panelLock = useRef(null)
+  const graphics = resolveGraphics(quality, isTouchDevice)
+  useEffect(() => {
+    try { localStorage.setItem('portfolio.graphics', quality) } catch {}
+  }, [quality])
 
   const [playerState] = useState(createPlayerState)
   const rigidBodyRef = useRef(null)
@@ -379,7 +389,7 @@ export default function App() {
   const [photoError, setPhotoError] = useState(false)
   useEffect(() => () => gallery.current.forEach(item => URL.revokeObjectURL(item.url)), [])
   useEffect(() => {
-    if (!hasLoaded || isUIOpen || isGalleryOpen || photo) return
+    if (!hasLoaded || isUIOpen || isGalleryOpen || photo || panel) return
     let live = true
     async function enter(e) {
       if (e.code !== 'KeyP' || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
@@ -400,7 +410,32 @@ export default function App() {
     }
     window.addEventListener('keydown', enter)
     return () => { live = false; window.removeEventListener('keydown', enter) }
-  }, [hasLoaded, isUIOpen, isGalleryOpen, photo, isLocked, playerState])
+  }, [hasLoaded, isUIOpen, isGalleryOpen, photo, panel, isLocked, playerState])
+
+  function openPanel(page) {
+    if (!hasLoaded || isUIOpen || isGalleryOpen || photo || panel) return
+    panelLock.current = isLocked
+    if (document.pointerLockElement) document.exitPointerLock()
+    Object.assign(playerState.moveVector,{x:0,y:0})
+    Object.assign(playerState.touchLookDelta,{x:0,y:0})
+    setPanel(page)
+  }
+
+  function closePanel() {
+    setPanel(null)
+    setIsLocked(panelLock.current === true ? null : panelLock.current)
+  }
+
+  useEffect(() => {
+    const shortcut = e => {
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey ||
+        e.target.closest?.('input,textarea,select,[contenteditable=true]')) return
+      if (e.code === 'KeyK') openPanel('projects')
+      if (e.code === 'KeyO') openPanel('graphics')
+    }
+    window.addEventListener('keydown',shortcut)
+    return () => window.removeEventListener('keydown',shortcut)
+  }, [hasLoaded, isUIOpen, isGalleryOpen, photo, panel, isLocked, playerState])
 
   function exitPhoto() {
     playerState.photo = null
@@ -456,23 +491,23 @@ export default function App() {
 
   useEffect(() => {
     const handleEsc = (e) => {
-      if (playerState.photo) return
+      if (playerState.photo || panel) return
       if (e.key === 'Escape' && hasLoaded && isLocked === null && !isUIOpen && !isGalleryOpen) setIsLocked(false)
       if (e.key === 'Escape') setIsGalleryOpen(false)
     }
     window.addEventListener('keydown', handleEsc)
     return () => window.removeEventListener('keydown', handleEsc)
-  }, [hasLoaded, isLocked, isUIOpen, isGalleryOpen])
+  }, [hasLoaded, isLocked, isUIOpen, isGalleryOpen, panel])
 
   useEffect(() => {
-    if (hasLoaded && !isUIOpen) return
+    if (hasLoaded && !isUIOpen && !panel) return
     // Ignore shortcuts even while the desktop itself (outside an input) has focus.
     const shield = e => {
-      if (!e.target.closest?.('#THE-MISSING-OS')) e.stopImmediatePropagation()
+      if (!e.target.closest?.('#THE-MISSING-OS,.portfolio-panel')) e.stopImmediatePropagation()
     }
     window.addEventListener('keydown', shield, true)
     return () => window.removeEventListener('keydown', shield, true)
-  }, [isUIOpen, hasLoaded])
+  }, [isUIOpen, hasLoaded, panel])
 
   const rotate = isTouchDevice && isPortrait && hasLoaded
   const orientationHint = rotate && (
@@ -517,13 +552,20 @@ export default function App() {
     <div className="portfolio-viewport">
       
       {photo && <photo.Panel session={photo.session} gallery={gallery.current} exit={exitPhoto}/>}
+      {panel && <Suspense fallback={<div className="scene-shortcuts"><button onClick={closePanel}>Opening… Cancel</button></div>}>
+        <QuickAccess key={panel} page={panel} close={closePanel} quality={quality} setQuality={setQuality}/>
+      </Suspense>}
       {photoError && <div role="alert" style={{position:'absolute', zIndex:2000, color:'white'}}>Photo Mode unavailable. Press P to retry.</div>}
       <div hidden={!!photo}>
       {orientationHint}
       {isTouchDevice && hasLoaded && <MobileFullscreen />}
       {!hasLoaded && <LoadingProgress />}
+      {hasLoaded && !isUIOpen && !isGalleryOpen && !panel && <div className="scene-shortcuts" onClick={e => e.stopPropagation()}>
+        <button onClick={() => openPanel('projects')}>Quick access <kbd>[K]</kbd></button>
+        <button onClick={() => openPanel('graphics')}>Graphics <kbd>[O]</kbd></button>
+      </div>}
 
-      {isTouchDevice && !isPortrait && hasLoaded && !isUIOpen && !isGalleryOpen && (
+      {isTouchDevice && !isPortrait && hasLoaded && !isUIOpen && !isGalleryOpen && !panel && (
         <MobileGamepad playerState={playerState} />
       )}
       
@@ -609,7 +651,7 @@ export default function App() {
         </div>
       )}
 
-      {!isTouchDevice && isLocked === false && !isUIOpen && !isGalleryOpen && hasLoaded && (
+      {!isTouchDevice && isLocked === false && !isUIOpen && !isGalleryOpen && !panel && hasLoaded && (
         <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.85)', zIndex: 90, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: 'monospace', pointerEvents: 'none' }}>
           <h2 style={{ color: '#00ffcc', letterSpacing: '2px', marginBottom: '40px', fontSize: '2rem' }}>SYSTEM CONTROLS</h2>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px 40px', textTransform: 'uppercase', fontSize: '1.1rem' }}>
@@ -629,13 +671,13 @@ export default function App() {
       )}
 
       </div>
-      <Canvas onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', fail, { once: true })} shadows dpr={[1, 1.5]} camera={{ fov: 75, near: 0.1, far: 2000 }}>
+      <Canvas onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', fail, { once: true })} shadows={graphics.shadowSize > 0} dpr={graphics.dpr} camera={{ fov: 75, near: 0.1, far: 2000 }}>
         <color attach="background" args={['#000000']} />
         
         <Suspense fallback={null}>
           <Environment preset="city" />
 
-          <UIManager playing={hasLoaded && isLocked !== false && !isGalleryOpen} playerState={playerState} setIsUIOpen={setIsUIOpen} setIsGalleryOpen={setIsGalleryOpen} isUIOpen={isUIOpen} isTouchDevice={isTouchDevice} />
+          <UIManager playing={hasLoaded && isLocked !== false && !isGalleryOpen && !panel} playerState={playerState} setIsUIOpen={setIsUIOpen} setIsGalleryOpen={setIsGalleryOpen} isUIOpen={isUIOpen} isTouchDevice={isTouchDevice} />
           
           <SkyboxModel />
           <Earth playerState={playerState} />
@@ -646,9 +688,9 @@ export default function App() {
           
           <ambientLight intensity={1.5} />
           <pointLight position={[0, 2.6, 0]} intensity={2} />
-          <Sunlight direction={sunlight} playerState={playerState} />
+          <Sunlight key={graphics.shadowSize} direction={sunlight} playerState={playerState} shadowSize={graphics.shadowSize}/>
 
-          <Physics gravity={[0, -9.81, 0]} paused={!!photo || rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
+          <Physics gravity={[0, -9.81, 0]} paused={!!photo || !!panel || rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
             
             {!hasLoaded && <FirstFrame start={() => setHasLoaded(true)} />}
             <LunarSurface />
@@ -664,7 +706,7 @@ export default function App() {
             <InteractiveCrowbar photo={!!photo} playerState={playerState} />
             
             <Player playerState={playerState} rigidBodyRef={rigidBodyRef} colliderRef={colliderRef} />
-            <CameraRig playerState={playerState} rigidBodyRef={rigidBodyRef} photo={!!photo}/>
+            <CameraRig playerState={playerState} rigidBodyRef={rigidBodyRef} photo={!!photo || !!panel}/>
             {photo && <photo.Viewfinder session={photo.session} playerState={playerState} body={rigidBodyRef}/>}
           </Physics>
         </Suspense>
