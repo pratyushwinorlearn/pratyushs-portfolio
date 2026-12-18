@@ -1,23 +1,74 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, createPortal } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { SkeletonUtils } from 'three-stdlib'
+import { ShaderChunk } from 'three'
 import { createMotion } from '../utils/astronautMotion.js'
+
+function suitMaterial(original) {
+  const material = original.clone()
+  if (original.name !== 'Flight suit') return material
+  material.metalness = .08
+  material.roughness = .88
+  material.normalScale.set(1.22,1.22)
+  for (const map of [material.map,material.normalMap,material.roughnessMap]) {
+    if (map && map.anisotropy < 8) {
+      map.anisotropy = 8
+      map.needsUpdate = true
+    }
+  }
+  material.onBeforeCompile = shader => {
+    // Layer a fine fabric weave over the suit's original normal atlas.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
+      ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', `
+        mapN.xy *= normalScale;
+        vec2 clothUV = vNormalMapUv * 1450.0;
+        vec2 waves = vec2(sin(clothUV.x * 6.283185), sin(clothUV.y * 6.283185));
+        float footprint = max(fwidth(clothUV.x), fwidth(clothUV.y));
+        float weave = (1.0 - smoothstep(0.22, 0.62, footprint));
+        float cloth = smoothstep(0.12, 0.35, min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b));
+        mapN.xy += waves * weave * cloth * 0.19;
+      `))
+  }
+  return material
+}
 
 export default function CharacterMesh({ motion, playerState }) {
   const { scene, animations } = useGLTF('/astronaut.glb')
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
-  const model = useMemo(() => SkeletonUtils.clone(scene), [scene])
+  const {model, meshes, materialsToDispose} = useMemo(() => {
+    const model = SkeletonUtils.clone(scene)
+    const pairs = new Map()
+    const meshes = []
+    model.traverse(mesh => {
+      if (!mesh.isMesh) return
+      if (!pairs.has(mesh.material)) {
+        const surface = suitMaterial(mesh.material)
+        const invisible = mesh.material.clone()
+        invisible.colorWrite = invisible.depthWrite = false
+        pairs.set(mesh.material,{surface,invisible})
+      }
+      const pair = pairs.get(mesh.material)
+      meshes.push({mesh,...pair})
+      mesh.material = pair.surface
+      mesh.castShadow = mesh.receiveShadow = true
+      mesh.frustumCulled = false
+    })
+    return {model, meshes, materialsToDispose:[...pairs.values()].flatMap(pair=>[pair.surface,pair.invisible])}
+  }, [scene])
+  useEffect(() => () => materialsToDispose.forEach(material=>material.dispose()),[materialsToDispose])
   const controller = useMemo(() => createMotion(model, animations), [model, animations])
   const weapon = useRef()
 
   useFrame(({ camera }, delta) => {
+    const visible = playerState.photo || playerState.mode === 'tpp'
+    model.visible = !playerState.photo?.settings.hide
+    for (const {mesh,surface,invisible} of meshes)
+      mesh.material = visible ? surface : invisible
+    if (weapon.current) weapon.current.visible = !!visible && playerState.hasCrowbar && !playerState.isSitting
     if (playerState.photo) {
-      model.visible = !playerState.photo.settings.hide
       return
     }
-    model.visible = playerState.mode === 'tpp'
-    if (weapon.current) weapon.current.visible = playerState.hasCrowbar && !playerState.isSitting
     controller.update(Math.max(.001, Math.min(.08, delta)), playerState, motion, camera)
   })
 

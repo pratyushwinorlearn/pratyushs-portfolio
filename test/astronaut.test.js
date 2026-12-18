@@ -36,6 +36,15 @@ test('flight rig follows the capsule and plants both boots across a slope', asyn
     assert.ok(clip.validate())
     for (const track of clip.tracks) assert.ok(scene.getObjectByName(track.name.split('.')[0]))
   }
+  // Keep the neck stable over more than two full idle cycles with a fixed camera.
+  const head = scene.getObjectByName('spine006')
+  camera.rotation.x = -.65
+  for (let i = 0; i < 90; i++) frame()
+  const neckPose = head.quaternion.clone()
+  for (let i = 0; i < 660; i++) {
+    frame()
+    assert.ok(head.quaternion.angleTo(neckPose) < .004)
+  }
   input.grounded = false
   body.position.y += 1
   for (let i = 0; i < 30; i++) frame()
