@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 
-export default function InteractiveSofa({ playerState, rigidBodyRef }) {
+export default function InteractiveSofa({ photo, playerState, rigidBodyRef }) {
   const [isNear, setIsNear] = useState(false)
   const [isSitting, setIsSitting] = useState(false)
   const isNearRef = useRef(false) 
@@ -58,7 +58,7 @@ export default function InteractiveSofa({ playerState, rigidBodyRef }) {
 
   return (
     <group position={[sofaX, 0, sofaZ]}>
-      {isNear && !isSitting && (
+      {!photo && isNear && !isSitting && (
         <Html center position={[0, 1.0, 0]}>
           <div style={{
             background: 'rgba(0,0,0,0.8)',

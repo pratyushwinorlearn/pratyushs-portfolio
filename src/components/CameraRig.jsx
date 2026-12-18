@@ -21,7 +21,7 @@ const TPP_MIN_DISTANCE = 0.5
 
 
 
-export default function CameraRig({ playerState, rigidBodyRef }) {
+export default function CameraRig({ photo, playerState, rigidBodyRef }) {
   const { camera } = useThree()
   const { world, rapier } = useRapier()
   const currentDistance = useRef(TPP_MIN_DISTANCE)
@@ -39,6 +39,7 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
   }, [camera])
 
   useEffect(() => {
+    if (photo) { isCrouching.current = false; return }
     const onKeyDown = (e) => {
       if (!e.repeat && e.code === 'KeyV') {
         playerState.mode = playerState.mode === 'fpp' ? 'tpp' : 'fpp'
@@ -60,9 +61,10 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [playerState])
+  }, [playerState, photo])
 
   useFrame((_, delta) => {
+    if (photo) return
     // 🚨 Mobile Touch Look Math with Anti-Crash Fallbacks
     const deltaX = playerState.touchLookDelta?.x || 0
     const deltaY = playerState.touchLookDelta?.y || 0
@@ -161,5 +163,5 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
   })
 
   // 🚨 FIX: Ensure PointerLock is NEVER mounted on touch devices!
-  return !isTouchDevice ? <PointerLockControls /> : null
+  return !photo && !isTouchDevice ? <PointerLockControls /> : null
 }

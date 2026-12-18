@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { windowBounds } from '../utils/windowBounds'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Moon, Power, Folder, Terminal, Code, Briefcase, Mail, Search, FileText, Image as ImageIcon, X, Minus, Square, Award, Settings, Map as MapIcon, Bot, Send, MessageSquare, FileBadge } from 'lucide-react'
+import { PenTool, Receipt, Swords, Library, Mic, Moon, Power, Folder, Terminal, Code, Briefcase, Mail, Search, FileText, Image as ImageIcon, X, Minus, Square, Award, Settings, Map as MapIcon, Bot, Send, MessageSquare, FileBadge } from 'lucide-react'
 import { readChat } from '../utils/chat'
 import './desktop.css'
 
 // Show the window immediately and paint its contents as soon as the chunk arrives.
 function deferApp(load) {
-  return function Application() {
+  return function Application(props) {
     const [App, setApp] = useState(null)
     useEffect(() => {
       let live = true
@@ -17,10 +17,11 @@ function deferApp(load) {
       return () => { live = false }
     }, [])
     if (App === false) return <p role="alert">Application unavailable. Close and reopen to retry.</p>
-    return App ? <App /> : <p role="status">Opening…</p>
+    return App ? <App {...props} /> : <p role="status">Opening…</p>
   }
 }
 
+const Study = deferApp(() => import('./Study'))
 const AwsApp = deferApp(() => import('./AwsApp'))
 const GithubClone = deferApp(() => import('./GithubClone'))
 const LinkedInClone = deferApp(() => import('./LinkedInClone'))
@@ -254,6 +255,27 @@ function Clock() {
 
 export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
   const [windows, setWindows] = useState([])
+  const desktopRef = useRef()
+  useEffect(() => {
+    const root = desktopRef.current
+    // Chromium can route wheel input past nested scrollers on a projected CSS 3D surface.
+    function wheel(e) {
+      if (e.ctrlKey || e.shiftKey || !e.deltaY || e.defaultPrevented) return
+      let el = e.target.closest('.study')?.querySelector('article:not([inert])') || e.target
+      if (e.target.closest('.study-media')) return
+      while (el && el !== root) {
+        if (el.scrollHeight > el.clientHeight && /^(auto|scroll)$/.test(getComputedStyle(el).overflowY)) {
+          e.preventDefault()
+          e.stopPropagation()
+          el.scrollTop += e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? el.clientHeight : 1)
+          return
+        }
+        el = el.parentElement
+      }
+    }
+    root.addEventListener('wheel', wheel, {passive:false})
+    return () => root.removeEventListener('wheel', wheel)
+  }, [])
   const top = useRef(100)
   const [searchQuery, setSearchQuery] = useState('')
   function beginDrag(e, win) {
@@ -288,40 +310,33 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
     { 
       id: 'ai_interviewer', name: 'AI_Interviewer.exe', 
       icon: <Terminal size={28} color="#fff" />, bg: 'linear-gradient(135deg, #8E2DE2 0%, #4A00E0 100%)',
-      content: (
-        <div style={{ width: '100%', height: '100%', backgroundColor: '#000' }}>
-          <video src="/videos/persona.mp4" autoPlay loop muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-      )
+      content: <Study id="persona" />
     },
     { 
       id: 'multimodal_ai', name: 'Multimodal_AI.exe', 
       icon: <Terminal size={28} color="#fff" />, bg: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)',
-      content: (
-        <div style={{ width: '100%', height: '100%', backgroundColor: '#000' }}>
-          <video src="/videos/hatemm.mp4" autoPlay loop muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-      )
+      content: <Study id="hatemm" />
     },
     { 
       id: 'BlindNav', name: 'BlindNav.exe', 
       icon: <Terminal size={28} color="#fff" />, bg: 'linear-gradient(135deg, #FF416C 0%, #FF4B2B 100%)',
-      content: (
-        <div style={{ width: '100%', height: '100%', backgroundColor: '#000' }}>
-          <video src="/videos/blindnav.mp4" autoPlay loop muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-      )
+      content: <Study id="blindnav" />
     },
     { 
       id: 'movie_digger', name: 'Movie_Digger.exe', 
       icon: <Terminal size={28} color="#fff" />, bg: 'linear-gradient(135deg, #f12711 0%, #f5af19 100%)',
-      content: (
-        <div style={{ width: '100%', height: '100%', backgroundColor: '#000' }}>
-          <video src="/videos/movie-digger.mp4" autoPlay loop muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-        </div>
-      )
+      content: <Study id="movie-digger" />
     },
-    { 
+    ...[
+      ['glyph', 'GLYPH', PenTool, '#363a42'],
+      ['receipt', 'ReceiptQA', Receipt, '#2a765d'],
+      ['combat', 'Adaptive Combat', Swords, '#af402f'],
+      ['rag', 'Portfolio RAG', Library, '#435bc1'],
+      ['echo', 'Project Echo', Mic, '#0c5177']
+    ].map(([id, name, Icon, bg]) => ({
+      id, name, bg, icon: <Icon size={28}/>, content: <Study id={id}/>
+    })),
+    {
       id: 'aws_badges', name: 'AWS_Cloud.exe', 
       icon: <Award size={28} color="#fff" />, bg: 'linear-gradient(135deg, #FF9900 0%, #FFB03A 100%)', 
       content: <AwsApp /> 
@@ -365,18 +380,8 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
   ]
 
   const searchResults = searchQuery.trim() === '' ? [] : searchableItems.filter(item => 
-    item.name.toLowerCase().includes(searchQuery.toLowerCase())
+    (item.name + ' ' + (item.content?.props.id || '')).toLowerCase().includes(searchQuery.trim().toLowerCase())
   )
-
-  const [panels] = useState(() => new Map())
-  useEffect(() => {
-    for (const win of windows) {
-      const video = panels.get(win.id)?.querySelector('video[autoplay]')
-      if (!video) continue
-      if (win.isMinimized) video.pause()
-      else if (video.paused) video.play().catch(() => {})
-    }
-  }, [windows, panels])
 
   const active = windows.filter(w => !w.isMinimized)
     .reduce((a, b) => !a || b.zIndex > a.zIndex ? b : a, null)
@@ -404,6 +409,7 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
   }
 
   function minimizeWindow(id) {
+    document.getElementById('window-' + id)?.querySelectorAll('video').forEach(video => video.pause())
     updateWindow(id, { isMinimized: true })
   }
 
@@ -415,7 +421,7 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
   return (
     <div style={styles.backdrop} onPointerDown={stopGlobalEvents}>
       <div
-        className="os-container" data-fullscreen={!!active?.isMaximized}
+        ref={desktopRef} className="os-container" data-fullscreen={!!active?.isMaximized}
         style={{ ...styles.osWrapper, background: wallpaper, backgroundSize: 'cover', backgroundPosition: 'center' }}
         onClick={stopGlobalEvents}
         onKeyDown={e => {
@@ -464,7 +470,7 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
             </header>
             <div className="desktop" style={styles.desktop} onClick={() => setSearchQuery('')}>
               <div className="shortcuts">
-                {desktopApps.slice(0, 4).map(app => (
+                {desktopApps.slice(0, 9).map(app => (
                   <button key={app.id} onClick={() => handleAppClick(app)}>
                     <span className="tile" style={{ background: app.bg }}>{app.icon}</span>
                     {app.name}
@@ -473,10 +479,7 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
               </div>
 
               {open.map((win) => (
-                <section key={win.id} ref={node => {
-                  if (node) panels.set(win.id, node)
-                  else panels.delete(win.id)
-                }} className="os-window" aria-label={win.name}
+                <section key={win.id} id={"window-" + win.id} className="os-window" aria-label={win.name}
                   style={{
                     width: win.isMaximized ? '100%' : win.width,
                     height: win.isMaximized ? '100%' : win.height,

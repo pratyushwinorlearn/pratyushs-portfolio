@@ -61,7 +61,7 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
       if (code === 'ShiftLeft' || code === 'ShiftRight') keys.current.shift = value
     }
 
-    const down = (e) => setKey(e.code, true)
+    const down = (e) => { if (!playerState.photo) setKey(e.code, true) }
     const up = (e) => setKey(e.code, false)
 
     const handleMouseDown = (e) => {
@@ -90,6 +90,10 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
   }, [playerState]) 
 
   useFrame((_, delta) => {
+    if (playerState.photo) {
+      weaponContainerRef.current.visible = false
+      return
+    }
     const rb = rigidBodyRef.current
     const collider = colliderRef.current
     const controller = controllerRef.current

@@ -55,7 +55,7 @@ const doorTriggerRadius = 1.5
 
 const hingePosition = new THREE.Vector3(1.24, 0, -2.518)
 
-export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
+export default function Room({ photo, playerState, isUIOpen, closeUI, ...props }) {
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
   const networkVideo = useVideoTexture('/videos/network.mp4', { unsuspend: 'loadeddata', onerror: fail, start: false })
   const rotation = React.useMemo(() => new THREE.Quaternion(), [])
@@ -88,6 +88,7 @@ export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
   }, [])
 
   useFrame(() => {
+    if (photo) return
     const distX = playerState.position.x - doorLocation.x
     const distZ = playerState.position.z - doorLocation.z
     const distance = Math.sqrt(distX * distX + distZ * distZ)
@@ -176,7 +177,7 @@ export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
         </group>
       </RigidBody>
 
-      {isNear && (
+      {!photo && isNear && (
         <Html center position={[doorLocation.x, doorLocation.y + 0.6, doorLocation.z]}>
           <div style={{
             background: 'rgba(0,0,0,0.8)', color: 'white', padding: '8px 16px',

@@ -1,4 +1,7 @@
-.os-container *, .os-container { cursor:none !important; scrollbar-width:thin; scrollbar-color:#666 #191919 }
+.os-container *, .os-container { cursor:none !important; }
+.os-container ::-webkit-scrollbar { width:12px; height:12px; cursor:none }
+.os-container ::-webkit-scrollbar-thumb { background:#888; border:3px solid transparent; background-clip:padding-box; border-radius:9px; cursor:none }
+.os-container ::-webkit-scrollbar-track { cursor:none }
 .os-container :focus-visible { outline:2px solid #69ffdf !important; outline-offset:-2px }
 .os-container button { font:inherit; border:none; touch-action:manipulation }
 .os-container button:hover { filter:brightness(1.18) }
@@ -12,7 +15,7 @@
   .os-container input { font-size:18px !important }
 }
 @container (max-width:650px) {
-  .window-body > div { min-width:640px }
+  .window-body > div:not(.study) { min-width:640px }
 }
 @media(prefers-reduced-motion:no-preference) {
   .os-container .os-window { animation:open-window .13s ease-out }
@@ -77,3 +80,12 @@
 }
 
 .os-container[data-fullscreen=true] > :is(.os-menu,.dock) { display:none }
+
+.shortcuts { grid-template-rows:repeat(5, 1fr); grid-auto-flow:column; direction:rtl; gap:4px }
+.shortcuts button { direction:ltr; height:108px }
+.dock { gap:9px; padding:9px 12px 14px }
+.dock .tile { width:44px; height:44px; border-radius:12px }
+.dock .tile svg { width:24px; height:24px }
+.dock button[data-open=true]::after { left:19px }
+.dock > button:first-child .tooltip { left:0; transform:none }
+.os-container .window-body:has(.study) { zoom:1; overflow:hidden }

@@ -52,7 +52,7 @@ function setText(node, value) {
 const sunlight = [100, 50, 50]
 const sunOffset = new THREE.Vector3(...sunlight).setLength(620)
 
-function Sun() {
+function Sun({ playerState }) {
   const sprite = useRef()
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -73,7 +73,7 @@ function Sun() {
   }, [])
   useEffect(() => () => texture.dispose(), [texture])
   // Keep the Sun at optical infinity while allowing terrain and walls to occlude it.
-  useFrame(({ camera }) => sprite.current.position.copy(camera.position).add(sunOffset))
+  useFrame(({ camera }) => sprite.current.position.copy(playerState.photo?.camera?.position ?? camera.position).add(sunOffset))
   return (
     <sprite ref={sprite} scale={[182, 182, 1]}>
       <spriteMaterial map={texture} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
@@ -225,6 +225,7 @@ function UIManager({ playing, playerState, setIsUIOpen, setIsGalleryOpen, isUIOp
   }, [playerState, setIsUIOpen, setIsGalleryOpen])
 
   useFrame(() => {
+    if (playerState.photo) return
     const isGameActive = !isUIOpen && playing
 
     const prompt = document.getElementById('interact-prompt')
@@ -332,6 +333,44 @@ export default function App() {
   const [isGalleryOpen, setIsGalleryOpen] = useState(false) 
   // Before the first pointer capture the scene is playable with the keyboard.
   const [isLocked, setIsLocked] = useState(null)
+  const [photo, setPhoto] = useState(null)
+  const gallery = useRef([])
+  const [photoError, setPhotoError] = useState(false)
+  useEffect(() => () => gallery.current.forEach(item => URL.revokeObjectURL(item.url)), [])
+  useEffect(() => {
+    if (!hasLoaded || isUIOpen || isGalleryOpen || photo) return
+    let live = true
+    async function enter(e) {
+      if (e.code !== 'KeyP' || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
+          e.target.closest?.('input,textarea,select,[contenteditable=true],#THE-MISSING-OS')) return
+      e.preventDefault()
+      try {
+        const tools = await import('./components/PhotoMode.jsx')
+        if (!live || playerState.photo) return
+        const lock = document.pointerLockElement
+        const session = tools.createSession()
+        playerState.photo = session
+        if (lock) document.exitPointerLock()
+        setPhotoError(false)
+        setPhoto({ ...tools, session, lock, previous: isLocked })
+      } catch {
+        setPhotoError(true)
+      }
+    }
+    window.addEventListener('keydown', enter)
+    return () => { live = false; window.removeEventListener('keydown', enter) }
+  }, [hasLoaded, isUIOpen, isGalleryOpen, photo, isLocked, playerState])
+
+  function exitPhoto() {
+    playerState.photo = null
+    setPhoto(null)
+    setIsLocked(photo.lock ? null : photo.previous)
+    if (photo.lock) {
+      // Browsers may require another click after Escape.
+      try { photo.lock.requestPointerLock()?.catch(() => setIsLocked(null)) } catch { setIsLocked(null) }
+    }
+  }
+
   const [showCameraHint, setShowCameraHint] = useState(false)
 
   useEffect(() => {
@@ -376,6 +415,7 @@ export default function App() {
 
   useEffect(() => {
     const handleEsc = (e) => {
+      if (playerState.photo) return
       if (e.key === 'Escape' && hasLoaded && isLocked === null && !isUIOpen && !isGalleryOpen) setIsLocked(false)
       if (e.key === 'Escape') setIsGalleryOpen(false)
     }
@@ -435,6 +475,9 @@ export default function App() {
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
       
+      {photo && <photo.Panel session={photo.session} gallery={gallery.current} exit={exitPhoto}/>}
+      {photoError && <div role="alert" style={{position:'absolute', zIndex:2000, color:'white'}}>Photo Mode unavailable. Press P to retry.</div>}
+      <div hidden={!!photo}>
       {orientationHint}
       {!hasLoaded && <LoadingProgress />}
 
@@ -520,7 +563,7 @@ export default function App() {
 
       {isLocked && !isUIOpen && !isGalleryOpen && !isTouchDevice && (
         <div style={{ position: 'absolute', bottom: '20px', right: '20px', color: 'rgba(255, 255, 255, 0.4)', fontFamily: 'monospace', fontSize: '0.85rem', zIndex: 50, pointerEvents: 'none' }}>
-          [ ESC ] Controls Menu
+          [ P ] Photo Mode　 [ ESC ] Controls Menu
         </div>
       )}
 
@@ -536,12 +579,14 @@ export default function App() {
             <div style={{ textAlign: 'right', color: '#888' }}>[ E ]</div><div>Sit / Stand / Open</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ I ]</div><div>Access Terminal</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ F ]</div><div>View Gallery</div>
+            <div style={{ textAlign: 'right', color: '#888' }}>[ P ]</div><div>Photo Mode</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ ESC ]</div><div>Pause / Release Mouse</div>
           </div>
           <div style={{ marginTop: '60px', color: '#ff2a5f', fontSize: '1.2rem', animation: 'pulse 1.5s infinite' }}>CLICK ANYWHERE TO RESUME</div>
         </div>
       )}
 
+      </div>
       <Canvas onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', fail, { once: true })} shadows dpr={[1, 1.5]} camera={{ fov: 75, near: 0.1, far: 2000 }}>
         <color attach="background" args={['#000000']} />
         
@@ -552,7 +597,7 @@ export default function App() {
           
           <SkyboxModel />
           <Earth />
-          <Sun />
+          <Sun playerState={playerState} />
           
           <AdaptiveDpr pixelated />
           <AdaptiveEvents />
@@ -561,7 +606,7 @@ export default function App() {
           <pointLight position={[0, 2.6, 0]} intensity={2} />
           <directionalLight position={sunlight} intensity={1.5} castShadow shadow-mapSize={[1024, 1024]} />
 
-          <Physics gravity={[0, -9.81, 0]} paused={rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
+          <Physics gravity={[0, -9.81, 0]} paused={!!photo || rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
             
             {!hasLoaded && <FirstFrame start={() => setHasLoaded(true)} />}
             <LunarSurface />
@@ -569,14 +614,15 @@ export default function App() {
             
             <RespawnTrigger rigidBodyRef={rigidBodyRef} playerState={playerState} />
             <CreditsWhiteboard />
-            <Room playerState={playerState} isUIOpen={isUIOpen} closeUI={() => setIsUIOpen(false)} />
-            <InteractiveChair playerState={playerState} rigidBodyRef={rigidBodyRef} />
-            <InteractiveSofa playerState={playerState} rigidBodyRef={rigidBodyRef} />
+            <Room photo={!!photo} playerState={playerState} isUIOpen={isUIOpen} closeUI={() => setIsUIOpen(false)} />
+            <InteractiveChair photo={!!photo} playerState={playerState} rigidBodyRef={rigidBodyRef} />
+            <InteractiveSofa photo={!!photo} playerState={playerState} rigidBodyRef={rigidBodyRef} />
             
-            <InteractiveCrowbar playerState={playerState} />
+            <InteractiveCrowbar photo={!!photo} playerState={playerState} />
             
             <Player playerState={playerState} rigidBodyRef={rigidBodyRef} colliderRef={colliderRef} />
-            <CameraRig playerState={playerState} rigidBodyRef={rigidBodyRef} />
+            <CameraRig playerState={playerState} rigidBodyRef={rigidBodyRef} photo={!!photo}/>
+            {photo && <photo.Viewfinder session={photo.session} playerState={playerState} body={rigidBodyRef}/>}
           </Physics>
         </Suspense>
       </Canvas>

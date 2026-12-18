@@ -12,6 +12,10 @@ export default function CharacterMesh({ motion, playerState }) {
   const weapon = useRef()
 
   useFrame(({ camera }, delta) => {
+    if (playerState.photo) {
+      model.visible = !playerState.photo.settings.hide
+      return
+    }
     model.visible = playerState.mode === 'tpp'
     if (weapon.current) weapon.current.visible = playerState.hasCrowbar && !playerState.isSitting
     controller.update(Math.max(.001, Math.min(.08, delta)), playerState, motion, camera)

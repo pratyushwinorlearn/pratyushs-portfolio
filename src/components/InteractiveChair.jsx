@@ -3,7 +3,7 @@ import { Html, useGLTF } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useFrame } from '@react-three/fiber'
 
-export default function InteractiveChair({ playerState, rigidBodyRef }) {
+export default function InteractiveChair({ photo, playerState, rigidBodyRef }) {
   const [isNear, setIsNear] = useState(false)
   const [isSitting, setIsSitting] = useState(false)
   
@@ -88,7 +88,7 @@ export default function InteractiveChair({ playerState, rigidBodyRef }) {
         rotation={[0, -Math.PI / 2, 0]} 
       />
 
-      {isNear && !isSitting && (
+      {!photo && isNear && !isSitting && (
         <Html center position={[0, 1.2, 0]}>
           <div style={{
             background: 'rgba(0,0,0,0.8)',
