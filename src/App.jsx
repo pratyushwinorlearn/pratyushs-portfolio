@@ -7,6 +7,7 @@ import * as THREE from 'three'
 
 import Room from './components/Room.jsx'
 import LunarSurface from './components/LunarSurface.jsx'
+import Chandrayaan from './components/Chandrayaan.jsx'
 import Player from './components/Player.jsx'
 import CameraRig from './components/CameraRig.jsx'
 import { createPlayerState } from './utils/playerState.js'
@@ -644,12 +645,12 @@ export default function App() {
           
           <ambientLight intensity={1.5} />
           <pointLight position={[0, 2.6, 0]} intensity={2} />
-          <directionalLight position={sunlight} intensity={1.5} castShadow shadow-mapSize={[1024, 1024]} />
 
           <Physics gravity={[0, -9.81, 0]} paused={!!photo || rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
             
             {!hasLoaded && <FirstFrame start={() => setHasLoaded(true)} />}
             <LunarSurface />
+            <Chandrayaan sunlight={sunlight} />
             <RoomWall />
             
             <RespawnTrigger rigidBodyRef={rigidBodyRef} playerState={playerState} />

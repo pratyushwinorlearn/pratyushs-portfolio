@@ -72,7 +72,7 @@ export default function LunarSurface() {
   return (
     <RigidBody type="fixed" colliders={false}>
       <TrimeshCollider args={[ground.attributes.position.array, ground.index.array, rapier.TriMeshFlags.FIX_INTERNAL_EDGES]} />
-      <mesh geometry={ground}>
+      <mesh geometry={ground} receiveShadow>
         <meshStandardMaterial vertexColors color="#808080" map={dust} roughness={1}
           normalMap={normals} envMapIntensity={.08} />
       </mesh>
