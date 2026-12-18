@@ -1,0 +1,29 @@
+.photo-mode { position:fixed; inset:0; z-index:2147483647; color:white; font:12px/1.45 system-ui,sans-serif; color-scheme:dark; user-select:none; }
+.photo-mode :is(aside,section,figure,footer) { position:absolute; background:rgb(16 16 16 / 82%); border:1px solid #ffffff24; border-radius:10px; padding:10px; margin:0; }
+.photo-mode aside { right:2vw; top:3vh; width:219px; max-height:90vh; overflow:auto; scrollbar-width:thin; }
+.photo-mode :is(button,select,a) { color:white; background:#ffffff13; border:0; font:inherit; cursor:pointer; padding:6px 10px; border-radius:5px; text-decoration:none; }
+.photo-mode option { background:#222; }
+.photo-mode button:disabled { opacity:.5; }
+.photo-mode :is(a,button):hover,.photo-mode section button:first-of-type { background:white; color:black; }
+.photo-mode label,.photo-mode .photo-title { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+.photo-mode .photo-title { width:100%; letter-spacing:.1em; text-transform:uppercase; font-weight:600; }
+.photo-mode label { margin:10px 5px 0; }
+.photo-mode input { accent-color:white; }
+.photo-mode output { opacity:.76; font-variant-numeric:tabular-nums; }
+.photo-mode input[type=range] { width:100%; height:10px; margin:6px 0 1px; }
+.photo-mode section,.photo-mode figure,.photo-mode footer { left:2vw; }
+.photo-mode section { top:3vh; display:flex; gap:5px; flex-wrap:wrap; max-width:calc(95vw - 285px); }
+.photo-mode footer { bottom:3vh; line-height:1.8; pointer-events:none; }
+.photo-mode figure { top:calc(3vh + 68px); width:min(340px,42vw); }
+.photo-mode img { display:block; width:100%; max-height:45vh; object-fit:contain; }
+.photo-mode nav { overflow:auto; display:flex; gap:4px; margin:8px 0; }
+.photo-mode nav button { min-width:56px; padding:2px; }
+.photo-mode nav [aria-pressed=true] { background:white; }
+.photo-mode figure a { margin:0 8px; }
+.thirds,.thirds:before { position:absolute; inset:0 33.333%; border-inline:1px solid #ffffff60; pointer-events:none; }
+.thirds:before { content:''; inset:33.333% -100%; border:0; border-block:1px solid #ffffff60; }
+@media (max-height:600px),(max-width:760px) {
+  .photo-mode footer { display:none; }
+  .photo-mode section { max-width:180px; }
+  .photo-mode figure { top:115px; }
+}

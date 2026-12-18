@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 
-export default function InteractiveSofa({ playerState, rigidBodyRef }) {
+export default function InteractiveSofa({ photo, playerState, rigidBodyRef }) {
   const [isNear, setIsNear] = useState(false)
   const [isSitting, setIsSitting] = useState(false)
   const isNearRef = useRef(false) 
@@ -28,19 +28,14 @@ export default function InteractiveSofa({ playerState, rigidBodyRef }) {
         if (now - lastPressTime.current < 500) return;
         lastPressTime.current = now;
 
-        setIsSitting((prev) => {
-          const nextState = !prev
-          playerState.isSitting = nextState 
-          
-          if (!nextState && rigidBodyRef.current) {
-            rigidBodyRef.current.setNextKinematicTranslation({
-              x: sofaX,
-              y: 1.5, 
-              z: sofaZ + 1.5 
-            })
-          }
-          
-          return nextState
+        const next = !playerState.isSitting
+        setIsSitting(next)
+        playerState.isSitting = next
+        playerState.sitType = next ? 'sofa' : null
+        rigidBodyRef.current?.setNextKinematicTranslation(next ? {
+          x: sofaX + playerSitOffsetX, y: playerSitHeight, z: sofaZ + playerSitOffsetZ
+        } : {
+          x: sofaX, y: 1.5, z: sofaZ + 1.5
         })
       }
     }
@@ -59,21 +54,11 @@ export default function InteractiveSofa({ playerState, rigidBodyRef }) {
       setIsNear(closeEnough)
     }
 
-    if (isSitting && rigidBodyRef.current) {
-      playerState.isSitting = true 
-      playerState.sitType = 'sofa'
-      
-      rigidBodyRef.current.setNextKinematicTranslation({
-        x: sofaX + playerSitOffsetX,
-        y: playerSitHeight,  
-        z: sofaZ + playerSitOffsetZ
-      })
-    }
   })
 
   return (
     <group position={[sofaX, 0, sofaZ]}>
-      {isNear && !isSitting && (
+      {!photo && isNear && !isSitting && (
         <Html center position={[0, 1.0, 0]}>
           <div style={{
             background: 'rgba(0,0,0,0.8)',

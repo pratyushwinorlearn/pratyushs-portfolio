@@ -15,8 +15,17 @@ window.addEventListener('unhandledrejection', (event) => {
   if (isPointerLockCooldown) event.preventDefault()
 })
 
+import { fail } from './boot'
+
+class SceneBoundary extends React.Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch() { fail() }
+  render() { return this.state.failed ? null : this.props.children }
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <SceneBoundary><App /></SceneBoundary>
   </React.StrictMode>
 )

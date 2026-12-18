@@ -227,13 +227,13 @@
   ],
   "images": [
     {
-      "uri": "textures/Chair_baseColor.png"
+      "uri": "textures/Chair_baseColor.webp"
     },
     {
-      "uri": "textures/Chair_metallicRoughness.png"
+      "uri": "textures/Chair_metallicRoughness.webp"
     },
     {
-      "uri": "textures/Chair_normal.png"
+      "uri": "textures/Chair_normal.webp"
     }
   ],
   "materials": [

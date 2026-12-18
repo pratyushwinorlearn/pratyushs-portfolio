@@ -3,21 +3,77 @@ import { useGLTF, useVideoTexture, Html } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three' 
-import PortfolioOS from './PortfolioOS.jsx'
+import { tune } from '../signal'
+import { fail } from '../boot'
+
+const loadDesktop = () => import('./PortfolioOS.jsx')
+const up = new THREE.Vector3(0, 1, 0)
+
+class DesktopBoundary extends React.Component {
+  state = { error: false }
+  static getDerivedStateFromError() { return { error: true } }
+  render() {
+    if (!this.state.error) return this.props.children
+    return <button onClick={this.props.close}>Application unavailable. Disconnect and reload to retry.</button>
+  }
+}
+
+function Connection({ closeUI, wallpaper, setWallpaper }) {
+  const canvas = useRef()
+  const [PortfolioOS, setDesktop] = useState(null)
+  const [synced, setSynced] = useState(false)
+  const [error, setError] = useState(false)
+  React.useEffect(() => {
+    let live = true
+    const image = new Image()
+    image.src = '/desktopwallpaper.png'
+    const timer = setTimeout(() => setError(true), 30000)
+    Promise.all([loadDesktop(), image.decode()]).then(([module]) => {
+      if (live) setDesktop(() => module.default)
+    }).catch(() => { if (live) setError(true) }).finally(() => clearTimeout(timer))
+    return () => { live = false; clearTimeout(timer) }
+  }, [])
+  React.useEffect(() => {
+    if (canvas.current) return tune(canvas.current, true)
+  }, [synced, error])
+
+  if (error) return <button onClick={closeUI}>Signal unavailable. Disconnect to retry.</button>
+  return <>
+    {PortfolioOS && <DesktopBoundary close={closeUI}>
+      <PortfolioOS closeUI={closeUI} wallpaper={wallpaper} setWallpaper={setWallpaper} />
+    </DesktopBoundary>}
+    {!synced && <div className={PortfolioOS ? 'signal color sync' : 'signal color'}
+      onAnimationEnd={() => setSynced(true)}>
+      <canvas ref={canvas} width="320" height="240" />
+      <span role="status">{PortfolioOS ? 'SIGNAL LOCKED' : 'SIGNAL ACQUISITION'}</span>
+    </div>}
+  </>
+}
 
 const doorLocation = new THREE.Vector3(1.68, 1, -1.8)
 const doorTriggerRadius = 1.5
 
 const hingePosition = new THREE.Vector3(1.24, 0, -2.518)
 
-export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
+export default function Room({ photo, playerState, isUIOpen, closeUI, ...props }) {
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
-  const networkVideo = useVideoTexture('/videos/network.mp4')
-  const isolatedVideo = useVideoTexture('/videos/isolated.mp4') 
+  const networkVideo = useVideoTexture('/videos/network.mp4', { unsuspend: 'loadeddata', onerror: fail, start: false })
+  const rotation = React.useMemo(() => new THREE.Quaternion(), [])
+  React.useEffect(() => {
+    const video = networkVideo.image
+    const playback = () => document.hidden ? video.pause() : video.play().catch(() => {})
+    playback()
+    document.addEventListener('visibilitychange', playback)
+    return () => {
+      document.removeEventListener('visibilitychange', playback)
+      video.pause()
+    }
+  }, [networkVideo])
 
   const doorRigidBodyRef = useRef(null)
   const doorAngle = useRef(0)
 
+  const [wallpaper, setWallpaper] = useState('url("/desktopwallpaper.png")')
   const [isNear, setIsNear] = useState(false)
   const isNearRef = useRef(false)
   const [isDoorOpen, setIsDoorOpen] = useState(false)
@@ -32,6 +88,7 @@ export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
   }, [])
 
   useFrame(() => {
+    if (photo) return
     const distX = playerState.position.x - doorLocation.x
     const distZ = playerState.position.z - doorLocation.z
     const distance = Math.sqrt(distX * distX + distZ * distZ)
@@ -45,10 +102,9 @@ export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
     if (doorRigidBodyRef.current) {
       const targetAngle = isDoorOpen ? -Math.PI / 2 : 0
       doorAngle.current = THREE.MathUtils.lerp(doorAngle.current, targetAngle, 0.1)
-      const euler = new THREE.Euler(0, doorAngle.current, 0)
-      const quaternion = new THREE.Quaternion().setFromEuler(euler)
+      rotation.setFromAxisAngle(up, doorAngle.current)
       doorRigidBodyRef.current.setNextKinematicTranslation(hingePosition)
-      doorRigidBodyRef.current.setNextKinematicRotation(quaternion)
+      doorRigidBodyRef.current.setNextKinematicRotation(rotation)
     }
   })
 
@@ -98,7 +154,7 @@ export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
           <mesh geometry={nodes.Object_70.geometry} material={materials.OfficeWoodTable_IS8_TXT_Office_Props_Mobile_0_Baked} position={[-2.089, 0.059, -3.337]} rotation={[0, -Math.PI / 2, 0]} scale={[0.007, 0.01, 0.01]} />
           
           <mesh geometry={nodes.Object_74.geometry} position={[3.59, 1.723, -4.116]} rotation={[-Math.PI, -0.081, -Math.PI]} scale={0.01}>
-            <meshBasicMaterial map={isolatedVideo} toneMapped={false} />
+            <meshBasicMaterial map={networkVideo} toneMapped={false} />
           </mesh>
           
           <mesh geometry={nodes.Object_76.geometry} material={materials.Telephone_telefono_mobile_0_Baked} position={[3.231, 0.868, -3.34]} rotation={[-Math.PI, 0, Math.PI]} scale={[-0.01, 0.01, 0.01]} />
@@ -121,7 +177,7 @@ export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
         </group>
       </RigidBody>
 
-      {isNear && (
+      {!photo && isNear && (
         <Html center position={[doorLocation.x, doorLocation.y + 0.6, doorLocation.z]}>
           <div style={{
             background: 'rgba(0,0,0,0.8)', color: 'white', padding: '8px 16px',
@@ -135,12 +191,12 @@ export default function Room({ playerState, isUIOpen, closeUI, ...props }) {
 
       <group position={[3.571, 1.371, -4.095]} rotation={[0, -0.02, 0]}>
         <Html transform rotation={[0, -Math.PI/2, 0]} position={[1, 0, 0]} scale={0.1}>
-          <div id="THE-MISSING-OS" style={{
-            position: 'relative', width: '1000px', height: '750px',
+          <div id="THE-MISSING-OS" inert={!isUIOpen} onClick={e => e.stopPropagation()} style={{
+            position: 'relative', overflow: 'clip', width: '1000px', height: '750px',
             opacity: isUIOpen ? 1 : 0, pointerEvents: isUIOpen ? 'auto' : 'none', 
             backgroundColor: isUIOpen ? '#0a0a0a' : 'transparent', transition: 'opacity 0.3s ease',
           }}>
-            <PortfolioOS isUIOpen={isUIOpen} closeUI={closeUI} /> 
+            {isUIOpen && <Connection closeUI={closeUI} wallpaper={wallpaper} setWallpaper={setWallpaper} />}
           </div>
         </Html>
       </group>

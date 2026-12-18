@@ -1,0 +1,41 @@
+@font-face { font-family:Plex; src:url('/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2'); font-display:swap }
+html,body,#root { margin:0; height:100%; background:black; overflow:clip }
+@font-face { font-family:Sarpanch; src:url('/fonts/Sarpanch-Regular.ttf'); font-display:swap }
+#station {
+  position:fixed; inset:0; z-index:2147483647; background:#000; color:#fff;
+  padding:5vh 6vw; display:flex; align-items:flex-end;
+  font:clamp(10px,1vw,15px) Plex,Consolas,'Courier New',monospace; letter-spacing:.14em;
+}
+#station[hidden] { display:none }
+#station footer { position:relative; width:100%; text-shadow:0 2px 6px black; display:flex; align-items:center; justify-content:space-between; gap:1em; flex-wrap:wrap }
+#station [role=status] { color:#bebebe; font-size:.86em }
+#station h1 { font:inherit; font-size:clamp(12px,1.55vw,26px); margin:0 0 .5em }
+#station output { font-size:clamp(32px,6vw,100px); letter-spacing:-.07em; line-height:1 }
+#station progress { width:100%; height:3px; appearance:none; border:0; background:#363636; accent-color:white }
+#station progress::-webkit-progress-bar { background:#363636 }
+#station progress::-webkit-progress-value { background:white }
+#station progress::-moz-progress-bar { background:white }
+#station button { background:white; color:black; border:none; padding:1em 1.4em; letter-spacing:inherit; font:inherit; cursor:pointer }
+.signal { position:relative; min-height:0; overflow:hidden; background:black }
+.signal canvas,.signal::after { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated }
+.signal::after { content:''; background:repeating-linear-gradient(transparent 0 2px,#0003 2px 3px); pointer-events:none }
+#station .signal { position:absolute; inset:0 }
+#station .signal::after { background-image:linear-gradient(transparent 55%,rgba(0,0,0,.74)),repeating-linear-gradient(transparent 0 2px,#0003 2px 3px) }
+.signal.color { position:absolute; inset:0; z-index:2000; display:grid; place-items:center; pointer-events:none }
+.signal.color span { position:relative; padding:12px 20px; background:black; color:white; font:20px Plex,Consolas,monospace; letter-spacing:.15em }
+.signal.sync { animation:sync 1.16s forwards }
+@keyframes sync { 0%,48% { opacity:1 } 70% { transform:scaleY(.98); opacity:.85 } 100% { opacity:0 } }
+@keyframes pulse { 50% { opacity:.5 } }
+@media(prefers-reduced-motion:reduce) {
+  .signal.sync { animation-duration:1ms }
+
+}
+
+/* Keep the raster moving on the compositor while the first WebGL frame compiles. */
+@media (prefers-reduced-motion:no-preference) {
+  #station .signal canvas { animation:tracking .65s steps(5) infinite alternate }
+}
+@keyframes tracking {
+  from { transform:scale(1.04) translate(-1%,-1.5%) }
+  to { transform:scale(1.04) translate(1%,1.5%) }
+}

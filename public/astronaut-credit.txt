@@ -1,0 +1,7 @@
+Astronaut by Antropik
+https://sketchfab.com/3d-models/astronaut-482bf87662fd4b378bcb3a2931d59ca3
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Adapted for PortfolioOS with revised rig hierarchy, normalized weights,
+new animation, terrain-aware leg placement, optimized textures and a gold visor material.

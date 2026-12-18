@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { RigidBody, CapsuleCollider, useRapier } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import CharacterMesh from './CharacterMesh'
+import { groundHeight, outsideRoom } from '../utils/lunarTerrain.js'
 
 const SPEED = 1.6 
 const CROUCH_SPEED = 0.8 
@@ -11,21 +12,21 @@ const JUMP_FORCE = 4.0 // 🚨 FIX: Increased from 2.5 so indoor jump animation 
 const GRAVITY = -15.0 
 const CAPSULE_HALF_HEIGHT = 0.55 
 const CAPSULE_RADIUS = 0.35
-const STAND_EYE_OFFSET = 0.8
-const CROUCH_EYE_OFFSET = -0.15
+const STAND_EYE_OFFSET = 0.72
+const CROUCH_EYE_OFFSET = 0.37
 
 export default function Player({ playerState, rigidBodyRef, colliderRef }) {
   const { camera } = useThree()
-  const { world } = useRapier()
+  const { world, isPaused } = useRapier()
 
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
 
+  const [forward, right, move] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], [])
   const controllerRef = useRef(null)
   const verticalVelocity = useRef(0)
   const keys = useRef({ w: false, a: false, s: false, d: false, space: false, shift: false })
   
-  const meshGroupRef = useRef()
-  const actionRef = useRef('Idle') 
+  const motion = useRef({ grounded: true, low: false, attack: 0 }).current
 
   const weaponContainerRef = useRef()
   const weaponMeshRef = useRef()
@@ -60,7 +61,7 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
       if (code === 'ShiftLeft' || code === 'ShiftRight') keys.current.shift = value
     }
 
-    const down = (e) => setKey(e.code, true)
+    const down = (e) => { if (!playerState.photo) setKey(e.code, true) }
     const up = (e) => setKey(e.code, false)
 
     const handleMouseDown = (e) => {
@@ -72,11 +73,16 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
       }
     }
 
+    const reset = () => { for (const key in keys.current) keys.current[key] = false }
+    window.addEventListener('blur', reset)
+    document.addEventListener('pointerlockchange', reset)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('mousedown', handleMouseDown)
     
     return () => {
+      document.removeEventListener('pointerlockchange', reset)
+      window.removeEventListener('blur', reset)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('mousedown', handleMouseDown)
@@ -84,6 +90,10 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
   }, [playerState]) 
 
   useFrame((_, delta) => {
+    if (playerState.photo) {
+      weaponContainerRef.current.visible = false
+      return
+    }
     const rb = rigidBodyRef.current
     const collider = colliderRef.current
     const controller = controllerRef.current
@@ -94,20 +104,19 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
       standUpGraceTimer.current = 0.2; 
 
       verticalVelocity.current = 0 
-      actionRef.current = playerState.sitType === 'sofa' ? 'mixamo.com.001' : 'sitting' 
+      motion.attack = 0
       const pos = rb.translation()
       
       virtualPos.current.set(pos.x, pos.y, pos.z)
       lastPhysicsPos.current.set(pos.x, pos.y, pos.z)
       
       playerState.position.set(pos.x, pos.y, pos.z)
-      if (meshGroupRef.current) {
-        meshGroupRef.current.rotation.y = Math.PI / 2 
-        meshGroupRef.current.visible = playerState.mode === 'tpp'
-      }
       if (weaponContainerRef.current) weaponContainerRef.current.visible = false
       return 
     }
+
+    // Don't queue a fall through the surface while the physics world is paused.
+    if (isPaused) return
 
     if (standUpGraceTimer.current > 0) {
       standUpGraceTimer.current -= delta;
@@ -120,13 +129,13 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
 
     wasSitting.current = false;
 
-    const forward = new THREE.Vector3()
+
     camera.getWorldDirection(forward)
     forward.y = 0
     forward.normalize()
-    const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize()
+    right.crossVectors(forward, camera.up).normalize()
 
-    const move = new THREE.Vector3()
+    move.setScalar(0)
     
     if (keys.current.w) move.add(forward)
     if (keys.current.s) move.sub(forward)
@@ -149,7 +158,7 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
     const isSpawnGrace = spawnGraceTimer.current < 0.5
 
     const pos = rb.translation()
-    const isOutside = pos.z > -1.5 || pos.x > 4.5 || pos.x < -3.0 || pos.z < -6.5
+    const isOutside = outsideRoom(pos)
     
     const activeGravity = isOutside ? (GRAVITY / 6) : GRAVITY
     
@@ -182,6 +191,12 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
     virtualPos.current.y += corrected.y
     virtualPos.current.z += corrected.z
 
+    // Several render frames can accumulate motion before Rapier advances.
+    if (isOutside) {
+      const p = virtualPos.current
+      p.y = Math.max(p.y, groundHeight(p.x, p.z) + CAPSULE_HALF_HEIGHT + CAPSULE_RADIUS)
+    }
+
     rb.setNextKinematicTranslation(virtualPos.current)
     playerState.position.set(virtualPos.current.x, virtualPos.current.y, virtualPos.current.z)
     
@@ -194,50 +209,9 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
       }
     }
 
-    let nextAction = 'Idle'
-    
-    const isMovingForward = keys.current.w || joyY > 0.1
-    const isMovingBackward = keys.current.s || joyY < -0.1
-    const isMovingLeft = keys.current.a || joyX < -0.1
-    const isMovingRight = keys.current.d || joyX > 0.1
-    
-    if (!grounded) {
-      nextAction = 'jumpingcomplete' 
-    } 
-    else if (isAttackingRef.current && playerState.hasCrowbar) {
-      nextAction = 'meleeattack' 
-    }
-    else if (keys.current.shift || playerState.isCrouching) {
-      if (isMoving) {
-        if (isMovingForward) nextAction = 'crouching' 
-        else if (isMovingBackward) nextAction = 'backcrouching' 
-        else if (isMovingLeft) nextAction = 'leftcrouching' 
-        else if (isMovingRight) nextAction = 'rightcrouching'
-      } else {
-        nextAction = 'crouchidle' 
-      }
-    } 
-    else if (isMoving) {
-      if (playerState.hasCrowbar) {
-        if (isMovingForward) nextAction = 'walkforwardmelee'
-        else if (isMovingBackward) nextAction = 'walkbackmelee' 
-        else if (isMovingLeft) nextAction = 'walkleftmelee' 
-        else if (isMovingRight) nextAction = 'walkrightmelee' 
-      } else {
-        if (isMovingForward || isMovingBackward) nextAction = 'Walk'
-        else if (isMovingLeft) nextAction = 'leftstrafe' 
-        else if (isMovingRight) nextAction = 'rightwalking' 
-      }
-    } else {
-      nextAction = playerState.hasCrowbar ? 'standingidlemelee' : 'Idle'
-    }
-    
-    actionRef.current = nextAction
-
-    if (meshGroupRef.current) {
-      meshGroupRef.current.visible = playerState.mode === 'tpp'
-      meshGroupRef.current.rotation.y = Math.atan2(forward.x, forward.z)
-    }
+    motion.grounded = controller.computedGrounded()
+    motion.low = keys.current.shift || playerState.isCrouching
+    motion.attack = isAttackingRef.current ? attackTimeRef.current : 0
 
     if (weaponContainerRef.current && weaponMeshRef.current) {
       const showWeapon = !!playerState.hasCrowbar && playerState.mode === 'fpp' && !playerState.isSitting
@@ -275,13 +249,7 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
         enabledRotations={[false, false, false]}
       >
         <CapsuleCollider ref={colliderRef} args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]} />
-        <group ref={meshGroupRef}>
-          <CharacterMesh 
-            actionRef={actionRef}
-            playerState={playerState}
-            position={[0, -CAPSULE_HALF_HEIGHT - CAPSULE_RADIUS, 0]} 
-          />
-        </group>
+        <CharacterMesh motion={motion} playerState={playerState} />
       </RigidBody>
 
       <group ref={weaponContainerRef} visible={false}>

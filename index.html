@@ -7,63 +7,21 @@
     
     <link rel="icon" type="image/png" href="/logo.png" />
     
-    <style>
-      html, body { margin: 0; height: 100%; background: #000; overflow: clip; }
-      
-      #root { margin: 0; height: 100%; }
 
-      /* 🚨 NEW LOADING SCREEN STYLES */
-      #hint {
-        position: fixed;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-direction: column;
-        gap: 20px;
-        color: #00ffcc;
-        font-family: monospace;
-        background: #050505; /* Deep dark background */
-        z-index: 10000; /* Keeps it on top of everything */
-      }
-
-      /* Animated spinning ring */
-      .spinner {
-        width: 50px;
-        height: 50px;
-        border: 4px solid rgba(0, 255, 204, 0.2);
-        border-radius: 50%;
-        border-top-color: #00ffcc;
-        animation: spin 1s ease-in-out infinite;
-      }
-
-      /* Blinking text */
-      .loading-text {
-        font-size: 1.2rem;
-        letter-spacing: 4px;
-        text-transform: uppercase;
-        animation: pulse 1.5s infinite;
-      }
-
-      @keyframes spin {
-        to { transform: rotate(360deg); }
-      }
-
-      @keyframes pulse {
-        0%, 100% { opacity: 1; text-shadow: 0 0 10px rgba(0, 255, 204, 0.5); }
-        50% { opacity: 0.4; text-shadow: none; }
-      }
-    </style>
+    <link rel="stylesheet" href="/src/signal.css" />
+    <link rel="preload" as="fetch" href="/astronaut.glb" crossorigin />
   </head>
   <body>
     <div id="root"></div>
-    
-    <!-- 🚨 NEW LOADING SCREEN HTML -->
-    <div id="hint">
-      <div class="spinner"></div>
-      <div class="loading-text">Initializing System...</div>
-    </div>
-    
-    <script type="module" src="/src/main.jsx"></script>
+    <section id="station">
+      <div class="signal"><canvas width="480" height="270"></canvas></div>
+      <footer>
+        <div><h1>INITIALIZING ENVIRONMENT</h1><span role="status">ESTABLISHING SIGNAL</span></div>
+        <output aria-live="off">0%</output>
+        <progress aria-label="Initialization milestones" max="100" value="0"></progress>
+        <button hidden></button>
+      </footer>
+    </section>
+    <script type="module" src="/src/boot.js"></script>
   </body>
 </html>
