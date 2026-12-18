@@ -1,5 +1,5 @@
 import { AnimationMixer, MathUtils, Quaternion, Vector3 } from 'three'
-import { groundHeight, outsideRoom } from './lunarTerrain.js'
+import { EARTH_DIRECTION, groundHeight, outsideRoom } from './lunarTerrain.js'
 
 const { damp, clamp, smoothstep } = MathUtils
 const up = new Vector3(0, 1, 0)
@@ -66,6 +66,131 @@ export function createMotion(model, clips) {
   const yawQ = new Quaternion(), normal = new Vector3()
   let phase = 0, yaw = 0, stride = 0, air = 0, seated = 0, land = 0, lower = 0
   let started = false, wasAir = false, time = 0, headPitch = 0
+
+  const bones = [model]
+  model.traverse(node => { if (node.isBone) bones.push(node) })
+  const snapshot = () => bones.map(bone => [bone.position.clone(), bone.quaternion.clone(), bone.scale.clone()])
+  function restore(values) {
+    bones.forEach((bone, i) => {
+      bone.position.copy(values[i][0])
+      bone.quaternion.copy(values[i][1])
+      bone.scale.copy(values[i][2])
+    })
+  }
+  const bindPose = snapshot()
+  const photoClips = new Map(clips.filter(clip => ['Idle','Walk'].includes(clip.name)).map(clip => [clip.name, {
+    duration: clip.duration,
+    tracks: clip.tracks.map(track => {
+      const [name, property] = track.name.split('.')
+      return { value: model.getObjectByName(name)[property], sample: track.createInterpolant() }
+    })
+  }]))
+  const arm = ['upper_armR','forearmR','handR'].map(name => model.getObjectByName(name))
+  const fingers = ['index','middle','ring','pinky'].map(name => [1,2,3].map(i => model.getObjectByName(`f_${name}0${i}R`)))
+  const worldRotation = new Quaternion()
+  const point = new Vector3(), offset = new Vector3()
+  let photoSession, savedPose
+
+  function restorePhoto() {
+    if (!savedPose) return
+    restore(savedPose)
+    savedPose = photoSession = null
+  }
+
+  function direct(bone, end, x, y, z, amount = 1) {
+    const original = bone.quaternion.clone()
+    bone.getWorldPosition(point).add(offset.set(x, y, z).applyQuaternion(worldRotation))
+    aim(bone, end, point)
+    bone.quaternion.slerp(original, 1 - amount)
+  }
+
+  function photoPose(session, state, dt) {
+    if (photoSession !== session) {
+      restorePhoto()
+      savedPose = snapshot()
+      photoSession = session
+    }
+    const { pose, facing: face, phase: frame, animate } = session.settings
+    if (pose === 'Current' || state.isSitting || !pose) {
+      restore(savedPose)
+      return
+    }
+    session.posePhase = animate ? (session.posePhase + Math.min(dt, .1) / (pose === 'Walking' ? 1.2 : 2.8)) % 1 : frame
+    const progress = session.posePhase
+    restore(bindPose)
+    const clip = photoClips.get(pose === 'Walking' ? 'Walk' : 'Idle')
+    for (const {value, sample} of clip.tracks) value.fromArray(sample.evaluate(pose === 'Walking' ? clip.duration * progress : 0))
+
+    model.position.copy(savedPose[0][0])
+    model.quaternion.copy(savedPose[0][1])
+    if (face === 'Earth') model.quaternion.setFromAxisAngle(up, Math.atan2(EARTH_DIRECTION[0], EARTH_DIRECTION[2]))
+    else if (face === 'Camera' && session.camera) {
+      model.getWorldPosition(point)
+      offset.subVectors(session.camera.position, point)
+      if (offset.x ** 2 + offset.z ** 2 > .0001) model.quaternion.setFromAxisAngle(up, Math.atan2(offset.x, offset.z))
+    }
+    model.getWorldQuaternion(worldRotation)
+    const [shoulder, elbow, hand] = arm
+    const amount = Math.sin(Math.PI * progress)
+    if (pose === 'Wave') {
+      direct(shoulder, elbow, -.91, -.23, .22, amount)
+      direct(elbow, hand, .24 * Math.sin(2 * Math.PI * progress), .96, .26, amount)
+    } else if (pose === 'Salute') {
+      direct(shoulder, elbow, -.84, .18, .45, amount)
+      direct(elbow, hand, .8, .42, .3, amount)
+      direct(hand, fingers[1][0], 1, .08, .2, amount)
+    } else if (pose === 'Point') {
+      direct(shoulder, elbow, -.45, .55, .82, amount)
+      direct(elbow, hand, -.43, .58, .82, amount)
+      for (const finger of fingers[0]) finger.rotateX(-.22 * amount)
+      for (const digit of fingers.slice(1)) for (const finger of digit) finger.rotateX(.75 * amount)
+    } else if (pose === 'Earth gaze') {
+      head.rotateX(.24)
+    }
+
+    const height = ({x,z}) => outsideRoom({x,z}) ? groundHeight(x,z) : .055
+    if (pose === 'Kneel') {
+      const [front, rear] = legs
+      direct(rear.hip, rear.shin, 0, -1, .15)
+      direct(rear.shin, rear.foot, 0, .05, -1)
+      direct(front.hip, front.shin, .1, -.23, .95)
+      direct(front.shin, front.foot, 0, -1, 0)
+      rear.shin.getWorldPosition(point)
+      model.position.y += height(point) + .11 - point.y
+      front.foot.getWorldPosition(front.target)
+      front.target.y = height(front.target) + .117
+      front.orientation.copy(worldRotation).multiply(front.bind)
+      facing.copy(forward).applyQuaternion(worldRotation)
+      solve(front, facing, 1)
+      direct(arm[0], arm[1], -.2, -.9, .4)
+      direct(arm[1], arm[2], .2, -.4, .9)
+    } else {
+      // Keep the lowest boot on the terrain when scrubbing the walking clip.
+      let rise = -Infinity
+      for (const leg of legs) {
+        leg.foot.getWorldPosition(point)
+        rise = Math.max(rise, height(point) + .117 - point.y)
+      }
+      model.position.y += rise
+      if (pose !== 'Walking') {
+        facing.copy(forward).applyQuaternion(worldRotation)
+        let sink = 0
+        for (const leg of legs) {
+          leg.foot.getWorldPosition(leg.target)
+          const {x,z} = leg.target
+          leg.target.y = height(leg.target) + .117
+          leg.hip.getWorldPosition(point)
+          sink = Math.max(sink, point.y - leg.target.y - Math.sqrt(Math.max(.1,
+            (leg.upper + leg.lower - .004) ** 2 - (point.x - x) ** 2 - (point.z - z) ** 2)))
+          normal.set(height({x:x-.1,z}) - height({x:x+.1,z}), .2,
+            height({x,z:z-.1}) - height({x,z:z+.1})).normalize()
+          leg.orientation.setFromUnitVectors(up, normal).multiply(worldRotation).multiply(leg.bind)
+        }
+        model.position.y -= sink
+        for (const leg of legs) solve(leg, facing, 1)
+      }
+    }
+  }
 
   function update(dt, state, motion, camera) {
     const pos = state.position
@@ -159,5 +284,5 @@ export function createMotion(model, clips) {
     model.position.y -= (lower + land) * ik
     for (const leg of legs) solve(leg, facing, ik)
   }
-  return { update, mixer }
+  return { update, mixer, photoPose, restorePhoto }
 }

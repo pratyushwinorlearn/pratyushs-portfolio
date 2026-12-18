@@ -65,10 +65,13 @@ export default function CharacterMesh({ motion, playerState }) {
     model.visible = !playerState.photo?.settings.hide
     for (const {mesh,surface,invisible} of meshes)
       mesh.material = visible ? surface : invisible
-    if (weapon.current) weapon.current.visible = !!visible && playerState.hasCrowbar && !playerState.isSitting
+    if (weapon.current) weapon.current.visible = !!visible && playerState.hasCrowbar && !playerState.isSitting &&
+      (!playerState.photo || playerState.photo.settings.pose === 'Current')
     if (playerState.photo) {
+      controller.photoPose(playerState.photo, playerState, delta)
       return
     }
+    controller.restorePhoto()
     controller.update(Math.max(.001, Math.min(.08, delta)), playerState, motion, camera)
   })
 

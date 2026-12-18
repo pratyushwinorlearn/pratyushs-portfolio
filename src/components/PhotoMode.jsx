@@ -10,7 +10,10 @@ const looks = {
   'Cold Space': {cool:.22,saturation:.83,contrast:1.08},
   Cinematic: {contrast:1.16,saturation:.76,vignette:.52,cool:.06,grain:.035}
 }
-const defaults = {...natural,look:'Natural',fov:60,roll:0,speed:3,focus:3,hide:false,grid:false,orbit:false,width:0}
+const defaults = {...natural,look:'Natural',fov:60,roll:0,speed:3,focus:3,hide:false,grid:false,orbit:false,width:0,
+  pose:'Current',facing:'Original',phase:.5,animate:false}
+const poses = ['Current','Earth gaze','Wave','Salute','Point','Kneel','Walking']
+const animatedPoses = ['Wave','Salute','Point','Walking']
 const controls = [
   ['fov','Field of view',15,105,1,'°'],['roll','Roll',-180,180,1,'°'],
   ['speed','Speed',.5,12,.5,' m/s'],['focus','Focus distance',.1,100,.1,' m'],
@@ -19,8 +22,8 @@ const controls = [
   ['vignette','Vignette',0,1],['grain','Film grain',0,.4]
 ]
 
-export function createSession() {
-  return {settings:defaults,keys:new Set()}
+export function createSession(seated) {
+  return {settings:defaults,keys:new Set(),seated,posePhase:.5}
 }
 
 export function Panel({session,gallery,exit}) {
@@ -113,6 +116,25 @@ export function Panel({session,gallery,exit}) {
           <label>Camera<select aria-label="Camera" value={s.orbit?'Orbit':'Free'} onChange={e=>patch({orbit:e.target.value==='Orbit'})}>
             <option>Free</option><option>Orbit</option>
           </select></label>
+          {!session.seated && <>
+            <label>Astronaut<select aria-label="Astronaut pose" value={s.pose} onChange={e=>{
+              const pose = e.target.value
+              session.posePhase = .5
+              patch({pose,phase:.5,animate:false,facing:pose==='Earth gaze'?'Earth':pose==='Current'?'Original':'Camera'})
+            }}>
+              {poses.map(pose=><option key={pose}>{pose}</option>)}
+            </select></label>
+            {s.pose!=='Current' && <label>Facing<select aria-label="Facing" value={s.facing} onChange={e=>patch({facing:e.target.value})}>
+              <option>Original</option><option>Camera</option><option>Earth</option>
+            </select></label>}
+            {animatedPoses.includes(s.pose) && <>
+              <label>Animate<input type="checkbox" checked={s.animate} onChange={()=>patch({animate:!s.animate,phase:session.posePhase})}/></label>
+              <label>Pose frame<output>{s.animate?'Playing':Math.round(s.phase*100)+'%'}</output>
+                <input aria-label="Pose frame" type="range" min="0" max="1" step=".01" value={s.phase} disabled={s.animate}
+                  onChange={e=>patch({phase:e.target.valueAsNumber})}/>
+              </label>
+            </>}
+          </>}
           {controls.map(([id,label,min,max,step=.01,unit=''])=><label key={id}>{label}
             <output>{id==='fov' && Math.round(12/Math.tan(s.fov*Math.PI/360))+' mm · '}{s[id]}{unit}</output>
             <input aria-label={label} type="range" min={min} max={max} step={step} value={s[id]}

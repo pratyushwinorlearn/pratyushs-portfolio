@@ -3,6 +3,7 @@ import { SimplexNoise } from 'three/addons/math/SimplexNoise.js'
 
 const { smoothstep, lerp } = THREE.MathUtils
 export const SUN_DIRECTION = [100, 50, 50]
+export const EARTH_DIRECTION = [48, 124, 700]
 
 export function outsideRoom({ x, z }) {
   return z > -1.5 || x > 4.5 || x < -3 || z < -6.5

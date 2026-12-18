@@ -12,7 +12,7 @@ import Sunlight from './components/Sunlight.jsx'
 import Player from './components/Player.jsx'
 import CameraRig from './components/CameraRig.jsx'
 import { createPlayerState } from './utils/playerState.js'
-import { SUN_DIRECTION as sunlight } from './utils/lunarTerrain.js'
+import { SUN_DIRECTION as sunlight, EARTH_DIRECTION } from './utils/lunarTerrain.js'
 import InteractiveChair from './components/InteractiveChair'
 import InteractiveSofa from './components/InteractiveSofa'
 import UserCursor from './components/UserCursor.jsx' 
@@ -87,7 +87,7 @@ function Sun({ playerState }) {
   )
 }
 
-const earthOffset = new THREE.Vector3(48, 124, 700)
+const earthOffset = new THREE.Vector3(...EARTH_DIRECTION)
 
 function Earth({ playerState }) {
   const globe = useRef()
@@ -399,7 +399,7 @@ export default function App() {
         const tools = await import('./components/PhotoMode.jsx')
         if (!live || playerState.photo) return
         const lock = document.pointerLockElement
-        const session = tools.createSession()
+        const session = tools.createSession(playerState.isSitting)
         playerState.photo = session
         if (lock) document.exitPointerLock()
         setPhotoError(false)

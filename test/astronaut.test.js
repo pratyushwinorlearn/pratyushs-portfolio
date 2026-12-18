@@ -45,6 +45,27 @@ test('flight rig follows the capsule and plants both boots across a slope', asyn
     frame()
     assert.ok(head.quaternion.angleTo(neckPose) < .004)
   }
+  const shoulder = scene.getObjectByName('upper_armR')
+  const hand = scene.getObjectByName('handR')
+  const original = hand.getWorldPosition(new Vector3())
+  const session = {settings:{pose:'Wave',facing:'Camera',phase:.5,animate:false},camera,posePhase:.5}
+  motion.photoPose(session,state,1/60)
+  assert.ok(hand.getWorldPosition(new Vector3()).y > shoulder.getWorldPosition(new Vector3()).y)
+  const wave = hand.getWorldPosition(new Vector3())
+  session.settings.animate = true
+  motion.photoPose(session,state,.1)
+  assert.ok(hand.getWorldPosition(new Vector3()).distanceTo(wave) > .01)
+  session.settings.pose = 'Kneel'
+  session.settings.animate = false
+  motion.photoPose(session,state,1/60)
+  const knee = scene.getObjectByName('shinR').getWorldPosition(new Vector3())
+  assert.ok(Math.abs(knee.y - groundHeight(knee.x,knee.z) - .11) < .02)
+  session.settings.pose = 'Current'
+  motion.photoPose(session,state,1/60)
+  assert.ok(hand.getWorldPosition(new Vector3()).distanceTo(original) < .00001)
+  motion.restorePhoto()
+  frame()
+  assert.ok(head.quaternion.angleTo(neckPose) < .004)
   input.grounded = false
   body.position.y += 1
   for (let i = 0; i < 30; i++) frame()
