@@ -81,19 +81,49 @@ function Sun({ playerState }) {
   )
 }
 
-function Earth() {
-  const earthRef = useRef()
-  const earthTexture = useTexture('/earth-texture.jpg')
-  useFrame((state) => { if (earthRef.current) earthRef.current.rotation.y = state.clock.getElapsedTime() * 0.005 })
+const earthOffset = new THREE.Vector3(48, 124, 700)
+
+function Earth({ playerState }) {
+  const globe = useRef()
+  const map = useTexture('/earth-texture.jpg')
+  const uniforms = useMemo(() => ({ atlas: { value: map } }), [map])
+  useFrame(({ camera, clock }) => {
+    globe.current.position.copy(playerState.photo?.camera?.position ?? camera.position).add(earthOffset)
+    globe.current.rotation.y = clock.elapsedTime * .001
+  })
   return (
-    <group ref={earthRef} position={[50, 100, 700]}>
-      <mesh><sphereGeometry args={[25, 25, 25]} /><meshStandardMaterial map={earthTexture} /></mesh>
-    </group>
+    <mesh ref={globe}>
+      <sphereGeometry args={[152, 72, 48]} />
+      <shaderMaterial uniforms={uniforms} vertexShader={`
+        varying vec2 atlasUv;
+        varying vec3 surface, eye;
+        void main() {
+          atlasUv = uv;
+          surface = mat3(modelMatrix) * normal;
+          vec4 world = modelMatrix * vec4(position, 1.);
+          eye = cameraPosition - world.xyz;
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }
+      `} fragmentShader={`
+        uniform sampler2D atlas;
+        varying vec2 atlasUv;
+        varying vec3 surface, eye;
+        void main() {
+          vec3 n = normalize(surface);
+          float sun = dot(n, normalize(vec3(.27, .92, -.55)));
+          float day = smoothstep(-.08, .19, sun);
+          float rim = pow(1. - clamp(dot(n, normalize(eye)), 0., 1.), 3.);
+          vec3 land = texture2D(atlas, atlasUv).rgb;
+          vec3 light = land * vec3(.6,.67,.87) * (.12 + 1.08 * max(sun,0.));
+          light += vec3(.09,.29,.68) * rim * (.6 + max(sun,0.));
+          gl_FragColor = vec4(mix(.0015 * land, light, day),1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `} />
+    </mesh>
   )
 }
-
-
-
 function RoomWall() {
   const tex1 = useTexture('/india-today-intern.jpg')
   const tex2 = useTexture('/moon-texture.jpg')
@@ -160,6 +190,14 @@ function RoomWall() {
 
 function SkyboxModel() {
   const { scene } = useGLTF('/skybox_of_constellations/scene.gltf')
+  useEffect(() => {
+    scene.traverse(node => {
+      if (node.isMesh) {
+        node.material.emissiveIntensity = .58
+        node.material.envMapIntensity = 0
+      }
+    })
+  }, [scene])
   return <primitive object={scene} scale={[150, 150, 150]} position={[0, 0, 0]} />
 }
 
@@ -596,7 +634,7 @@ export default function App() {
           <UIManager playing={hasLoaded && isLocked !== false && !isGalleryOpen} playerState={playerState} setIsUIOpen={setIsUIOpen} setIsGalleryOpen={setIsGalleryOpen} isUIOpen={isUIOpen} isTouchDevice={isTouchDevice} />
           
           <SkyboxModel />
-          <Earth />
+          <Earth playerState={playerState} />
           <Sun playerState={playerState} />
           
           <AdaptiveDpr pixelated />

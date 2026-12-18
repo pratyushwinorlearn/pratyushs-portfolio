@@ -53,7 +53,7 @@ function buildTerrain() {
     const h = far * (3.8 * noise(x, z, 95) + 1.1 * noise(x, z, 38))
       + .32 * noise(x, z, 15) + .075 * noise(x, z, 3.7) + .016 * noise(x, z, .95)
     position.setXYZ(i, x, h, z)
-    uv.setXY(i, x / 4.8, -z / 4.8)
+    uv.setXY(i, x / 5.4 + .035 * noise(x, z, 2.2), -z / 5.4 + .035 * noise(z, x, 2.2))
   }
 
   function impact(cx, cz, r, depth) {
@@ -105,17 +105,17 @@ function buildTerrain() {
       shade = Math.max(shade, (y - position.getY(i)) / dx - .26)
     }
     const dust = 1 + .17 * noise(x, z, 6) + .12 * noise(x, z, 1.4) + .095 * noise(x, z, .47)
-    const light = (.135 + 1.28 * Math.max(0, incidence)) * (1 - .64 * smoothstep(shade, 0, .13))
+    const light = (.074 + 1.58 * Math.max(0, incidence)) * (1 - .78 * smoothstep(shade, 0, .13))
     const value = dust * light
     colors.setXYZ(i, value, value, value)
   }
 
   const rocks = []
-  for (let n = 0; n < 460; n++) {
+  for (let n = 0; n < 2600; n++) {
     const i = Math.floor(random() * position.count)
     const x = position.getX(i), z = position.getZ(i)
     if (foundation(x, z) < .25 || Math.abs(x - 1.7) < 1.1 || Math.hypot(x, z) > 65) continue
-    const size = .04 + .22 * random() ** 4
+    const size = .022 + .22 * random() ** 5
     const rock = new THREE.Object3D()
     rock.position.fromBufferAttribute(position, i)
     rock.scale.set(size, size * (.4 + .5 * random()), size * (.6 + .6 * random()))
