@@ -111,7 +111,7 @@ export default function MobileGamepad({ playerState }) {
 
   // 🚨 FIX: stopPropagation() ensures the background swipe zones don't steal the button taps!
   const fireButton = (e, key, isDown) => {
-    e.preventDefault(); e.stopPropagation();
+    e.stopPropagation()
     if (isDown) triggerKey(key); else triggerKeyUp(key);
   }
 

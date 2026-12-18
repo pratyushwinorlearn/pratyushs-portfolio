@@ -3,7 +3,7 @@ import { Html, useGLTF } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useFrame } from '@react-three/fiber'
 
-export default function InteractiveChair({ playerState, rigidBodyRef, setIsUIOpen }) {
+export default function InteractiveChair({ playerState, rigidBodyRef }) {
   const [isNear, setIsNear] = useState(false)
   const [isSitting, setIsSitting] = useState(false)
   
@@ -37,35 +37,23 @@ export default function InteractiveChair({ playerState, rigidBodyRef, setIsUIOpe
         if (now - lastPressTime.current < 500) return;
         lastPressTime.current = now;
 
-        setIsSitting((prev) => {
-          const nextState = !prev
-          playerState.isSitting = nextState
-          
-          if (!nextState) {
-            // 🧍 STANDING UP:
-            if (setIsUIOpen) setIsUIOpen(false)
-            setJustStoodUp(true)
-          } else {
-            // 🪑 SITTING DOWN:
-            setJustStoodUp(false) 
-            
-            if (rigidBodyRef.current) {
-              playerState.sitType = 'desk'
-              rigidBodyRef.current.setNextKinematicTranslation({
-                x: chairX + playerSitOffsetX,
-                y: 1.0,
-                z: chairZ + playerSitOffsetZ
-              })
-            }
-          }
-          
-          return nextState
-        })
+        const next = !playerState.isSitting
+        setIsSitting(next)
+        playerState.isSitting = next
+        setJustStoodUp(!next)
+        playerState.sitType = next ? 'desk' : null
+        if (next) {
+          rigidBodyRef.current?.setNextKinematicTranslation({
+            x: chairX + playerSitOffsetX, y: 1.0, z: chairZ + playerSitOffsetZ
+          })
+          // Warm the desktop chunk only when the visitor sits at the terminal.
+          import('./PortfolioOS.jsx').catch(() => {})
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [playerState, setIsUIOpen, rigidBodyRef])
+  }, [playerState, rigidBodyRef])
 
   useFrame(() => {
     const distX = playerState.position.x - chairX
@@ -82,10 +70,6 @@ export default function InteractiveChair({ playerState, rigidBodyRef, setIsUIOpe
       }
     }
 
-    if (isSitting) {
-      playerState.isSitting = true 
-      playerState.sitType = 'desk' 
-    }
   })
 
   return (

@@ -31,7 +31,7 @@ export default function FileExplorer() {
       type: 'video', 
       category: 'videos', 
       size: '11.1 MB', 
-      url: '/videos/isolated.mp4', 
+      url: '/videos/network.mp4',
       description: 'Scrollytelling parallax cinematic sequence animation preview.' 
     },
     { 
@@ -49,7 +49,7 @@ export default function FileExplorer() {
       type: 'image', 
       category: 'documents', 
       size: '1.2 MB', 
-      url: '#', 
+      url: null,
       description: 'System design schema for the AI Interviewer web application backend.' 
     }
   ]
@@ -106,7 +106,7 @@ export default function FileExplorer() {
             <div 
               key={file.id} 
               style={styles.fileCard}
-              onDoubleClick={() => setActivePreview(file)}
+
               onClick={() => setActivePreview(file)}
             >
               <div style={styles.fileIconWrapper}>
@@ -151,15 +151,15 @@ export default function FileExplorer() {
 
             <div style={styles.modalFooter}>
               <span style={{ fontSize: '0.85rem', color: '#888' }}>Size: {activePreview.size}</span>
-              <a 
+              {activePreview.url ? <a
                 href={activePreview.url} 
-                download 
+                download={activePreview.name}
                 target="_blank" 
                 rel="noreferrer"
                 style={styles.downloadBtn}
               >
                 <Download size={14} /> Open / Download
-              </a>
+              </a> : <span>File unavailable</span>}
             </div>
           </div>
         </div>

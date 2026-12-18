@@ -1,6 +1,5 @@
 import React, { useRef, useState, useEffect, useMemo, useCallback, useId, useLayoutEffect } from 'react'
 import { motion } from 'framer-motion'
-import { gsap } from 'gsap'
 
 // ==========================================
 // 1. ORIGINKIT COMPONENT: TEXT LIFT

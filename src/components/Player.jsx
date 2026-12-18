@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { RigidBody, CapsuleCollider, useRapier } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
@@ -21,6 +21,7 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
 
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
 
+  const [forward, right, move] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], [])
   const controllerRef = useRef(null)
   const verticalVelocity = useRef(0)
   const keys = useRef({ w: false, a: false, s: false, d: false, space: false, shift: false })
@@ -72,11 +73,16 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
       }
     }
 
+    const reset = () => { for (const key in keys.current) keys.current[key] = false }
+    window.addEventListener('blur', reset)
+    document.addEventListener('pointerlockchange', reset)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('mousedown', handleMouseDown)
     
     return () => {
+      document.removeEventListener('pointerlockchange', reset)
+      window.removeEventListener('blur', reset)
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
       window.removeEventListener('mousedown', handleMouseDown)
@@ -119,13 +125,13 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
 
     wasSitting.current = false;
 
-    const forward = new THREE.Vector3()
+
     camera.getWorldDirection(forward)
     forward.y = 0
     forward.normalize()
-    const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize()
+    right.crossVectors(forward, camera.up).normalize()
 
-    const move = new THREE.Vector3()
+    move.setScalar(0)
     
     if (keys.current.w) move.add(forward)
     if (keys.current.s) move.sub(forward)

@@ -3,7 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Physics, RigidBody } from '@react-three/rapier'
 import { useTexture, Environment, useGLTF, Text, AdaptiveDpr, AdaptiveEvents, useProgress } from '@react-three/drei' 
 import * as THREE from 'three'
-import { Html } from '@react-three/drei'
+
 
 import Room from './components/Room.jsx'
 import LunarSurface from './components/LunarSurface.jsx'
@@ -16,130 +16,38 @@ import UserCursor from './components/UserCursor.jsx'
 import InteractiveCrowbar from './components/InteractiveCrowbar.jsx'
 import MobileGamepad from './components/MobileGamepad.jsx'
 
-// --- RETRO TERMINAL BOOT LOADER ---
-function TerminalBootLoader({ setHasLoaded, isTouchDevice }) {
-  const { progress } = useProgress()
-  const [bootLog, setBootLog] = useState([])
-  const [isReadyToStart, setIsReadyToStart] = useState(false)
-  
-  const totalBlocks = 40
-  const filledBlocks = Math.floor((progress / 100) * totalBlocks)
-  const barString = '█'.repeat(filledBlocks) + '░'.repeat(totalBlocks - filledBlocks)
+import { advance, fail, ready } from './boot'
 
+const gallery = new THREE.Vector3(-2.6, 0, -4.4)
+
+function LoadingProgress() {
+  const { loaded, total, active, errors } = useProgress()
   useEffect(() => {
-    const logs = [
-      "बायोस दिनांक 08/22/26 संस्करण 2.0.4",
-      "सीपीयू: प्रत्युष न्यूरल कर्नेल... ठीक है",
-      "मेमोरी टेस्ट: 64000K बेस... ठीक है",
-      "वर्चुअल फाइल सिस्टम माउंट हो रहा है...",
-      "3D एसेट्स लोड हो रहे हैं...",
-      "रैपियर फिजिक्स इंजन आरंभ हो रहा है...",
-      "वेबजीएल शेडर्स संकलित हो रहे हैं...",
-      "टेक्सचर बफ़र्स आवंटित हो रहे हैं...",
-      progress >= 100 ? "सिस्टम तैयार है. शुरू करने के लिए कोई भी कुंजी दबाएं." : "संसाधन प्राप्त किए जा रहे हैं..."
-    ]
-    
-    const currentStep = Math.floor((progress / 100) * (logs.length - 1))
-    setBootLog(logs.slice(0, currentStep + 1))
-
-    if (progress >= 100) setIsReadyToStart(true)
-  }, [progress])
-
-  const handleStart = () => {
-    if (isReadyToStart) {
-      if (isTouchDevice) {
-        try {
-          if (document.documentElement.requestFullscreen) {
-            document.documentElement.requestFullscreen().catch(() => {});
-          } else if (document.documentElement.webkitRequestFullscreen) {
-            document.documentElement.webkitRequestFullscreen();
-          }
-        } catch(e) {}
-      }
-      setHasLoaded(true)
-    }
-  }
-
-  return (
-    <div 
-      onClick={handleStart}
-      style={{
-        position: 'absolute', top: 0, left: 0, width: '100vw', height: '100vh',
-        backgroundColor: '#050403', zIndex: 9999, display: 'flex', flexDirection: 'column',
-        justifyContent: 'center', alignItems: 'center',
-        color: '#ffb703', 
-        fontFamily: '"Sarpanch", "Courier New", Courier, monospace',
-        cursor: isReadyToStart ? 'pointer' : 'none', overflow: 'hidden'
-      }}
-    >
-      <div style={{
-        position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
-        background: 'linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%)',
-        backgroundSize: '100% 4px', pointerEvents: 'none', zIndex: 10
-      }} />
-      
-      {isReadyToStart && isTouchDevice ? (
-        <div style={{ zIndex: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{
-            padding: '20px 40px',
-            border: '2px solid #00ffcc',
-            backgroundColor: 'rgba(0, 255, 204, 0.1)',
-            color: '#00ffcc',
-            fontSize: '1.5rem',
-            fontWeight: 'bold',
-            letterSpacing: '4px',
-            boxShadow: '0 0 20px rgba(0,255,204,0.3)',
-            clipPath: 'polygon(15% 0, 100% 0, 100% 70%, 85% 100%, 0 100%, 0 30%)',
-            animation: 'pulse 1.5s infinite',
-          }}>
-            SYSTEM.INIT()
-          </div>
-          <div style={{ marginTop: '20px', color: '#888', fontSize: '0.85rem', letterSpacing: '2px' }}>
-            [ TAP TO OVERRIDE ]
-          </div>
-        </div>
-      ) : (
-        <div style={{ width: '80%', maxWidth: '900px', zIndex: 20, textShadow: '0px 0px 6px rgba(255,183,3,0.6)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <h1 style={{ fontSize: '2.5rem', margin: '0 0 5px 0', letterSpacing: '2px', lineHeight: '1.2' }}>
-            Pratyush's Portfolio
-          </h1>
-          
-          <p style={{ fontSize: '1rem', borderBottom: '2px solid #ffb703', paddingBottom: '15px', margin: '0 0 30px 0', letterSpacing: '1px' }}>
-            (c) कॉपीराइट शेखर प्रत्युष
-          </p>
-          
-          <div style={{ width: '100%', minHeight: '300px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', marginBottom: '40px', fontSize: '0.9rem', lineHeight: '1.5' }}>
-            {bootLog.map((log, i) => (
-              <div key={i} style={{ marginBottom: '8px' }}>{`> ${log}`}</div>
-            ))}
-            <div style={{ animation: 'blink 1s step-end infinite' }}>_</div>
-          </div>
-
-          <div style={{ width: '100%' }}>
-            <div style={{ marginBottom: '15px', fontSize: '1rem' }}>
-              लोड हो रहा है: [{barString}] {Math.round(progress)}%
-            </div>
-          </div>
-
-          {isReadyToStart && !isTouchDevice && (
-            <div style={{ marginTop: '20px', padding: '15px 30px', border: '2px solid #ffb703', borderRadius: '8px', animation: 'pulse 1.5s infinite', backgroundColor: 'rgba(255,183,3,0.1)' }}>
-              [ CLICK SCREEN TO START ]
-            </div>
-          )}
-        </div>
-      )}
-      
-      <style>{`
-        @font-face {
-          font-family: 'Sarpanch';
-          src: url('/fonts/Sarpanch-Regular.ttf') format('truetype');
-        }
-        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-      `}</style>
-    </div>
-  )
+    if (errors.length) return fail()
+    // 10% module startup, 75% managed resources, 15% scene commit and rendering.
+    advance(10 + Math.floor(75 * loaded / Math.max(total, 1)),
+      active ? 'LOADING ENVIRONMENT' : 'INITIALIZING SYSTEMS')
+  }, [loaded, total, active, errors])
+  return null
 }
-// --------------------------------------------------------
+
+function FirstFrame({ start }) {
+  useEffect(() => {
+    let frame
+    advance(90, 'INITIALIZING SYSTEMS')
+    const check = () => {
+      if (useProgress.getState().active) frame = requestAnimationFrame(check)
+      else ready(start)
+    }
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(check) })
+    return () => cancelAnimationFrame(frame)
+  }, [start])
+  return null
+}
+
+function setText(node, value) {
+  if (node && node.textContent !== value) node.textContent = value
+}
 
 function Earth() {
   const earthRef = useRef()
@@ -155,7 +63,9 @@ function Earth() {
 
 
 function RoomWall() {
-  const [tex1, tex2, tex3] = useTexture(['/india-today-intern.jpg', '/moon-texture.jpg', '/earth-texture.jpg'])
+  const tex1 = useTexture('/india-today-intern.jpg')
+  const tex2 = useTexture('/moon-texture.jpg')
+  const tex3 = useTexture('/earth-texture.jpg')
   const circleTexture = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 16; canvas.height = 16; const context = canvas.getContext('2d')
@@ -233,7 +143,7 @@ function CreditsWhiteboard() {
   )
 }
 
-function UIManager({ playerState, setIsUIOpen, setIsGalleryOpen, isUIOpen, isTouchDevice }) {
+function UIManager({ playing, playerState, setIsUIOpen, setIsGalleryOpen, isUIOpen, isTouchDevice }) {
   useEffect(() => {
     if (isUIOpen) playerState.hasUsedTerminal = true;
   }, [isUIOpen, playerState]);
@@ -242,15 +152,15 @@ function UIManager({ playerState, setIsUIOpen, setIsGalleryOpen, isUIOpen, isTou
     const handleKeyDown = (e) => {
       const key = e.key.toLowerCase()
       
-      if (key === 'i') {
-        if (playerState.isSitting && playerState.mode === 'fpp') {
+      if (key === 'i' && !e.repeat) {
+        if (playerState.isSitting && playerState.sitType === 'desk' && playerState.mode === 'fpp') {
           if (document.pointerLockElement) document.exitPointerLock() 
           setIsUIOpen(true) 
         }
       }
 
       if (key === 'f') {
-        const dist = playerState.position.distanceTo(new THREE.Vector3(-2.6, 0, -4.4))
+        const dist = playerState.position.distanceTo(gallery)
         if (dist < 1.5 && !playerState.isSitting) {
           if (document.pointerLockElement) document.exitPointerLock() 
           setIsGalleryOpen(true) 
@@ -276,25 +186,28 @@ function UIManager({ playerState, setIsUIOpen, setIsGalleryOpen, isUIOpen, isTou
       }
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => {
+      clearTimeout(window.movementWarningTimer)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [playerState, setIsUIOpen, setIsGalleryOpen])
 
   useFrame(() => {
-    const isGameActive = isTouchDevice || !!document.pointerLockElement
+    const isGameActive = !isUIOpen && playing
 
     const prompt = document.getElementById('interact-prompt')
     const canUseTerminal = playerState.isSitting && playerState.sitType === 'desk' && isGameActive
     if (prompt) {
       prompt.style.display = canUseTerminal ? 'block' : 'none'
       if (canUseTerminal) {
-        prompt.innerText = playerState.mode === 'fpp' 
+        setText(prompt, playerState.mode === 'fpp'
           ? (isTouchDevice ? 'TAP [ OS ] TO INTERACT' : '[ I ] INTERACT WITH TERMINAL') 
-          : (isTouchDevice ? 'TAP [ V ] TO ENTER FPP MODE' : 'PRESS [ V ] TO ENTER FPP MODE TO INTERACT')
+          : (isTouchDevice ? 'TAP [ V ] TO ENTER FPP MODE' : 'PRESS [ V ] TO ENTER FPP MODE TO INTERACT'))
       }
     }
 
     const galleryPrompt = document.getElementById('gallery-prompt')
-    const distToGallery = playerState.position.distanceTo(new THREE.Vector3(-2.6, 0, -4.4))
+    const distToGallery = playerState.position.distanceTo(gallery)
     const canViewGallery = distToGallery < 1.5 && !playerState.isSitting && isGameActive
     if (galleryPrompt) {
       galleryPrompt.style.display = (canViewGallery && !isTouchDevice) ? 'block' : 'none'
@@ -329,10 +242,10 @@ function UIManager({ playerState, setIsUIOpen, setIsGalleryOpen, isUIOpen, isTou
 
       if (!playerState.hasSatDown) {
         showWelcomeText = true
-        if (welcomeHint) welcomeHint.innerText = isTouchDevice ? 'OBJECTIVE: Approach the main desk and tap [ E ] to sit.' : 'OBJECTIVE: Approach the main desk and press [ E ] to sit.'
+        setText(welcomeHint, isTouchDevice ? 'OBJECTIVE: Approach the main desk and tap [ E ] to sit.' : 'OBJECTIVE: Approach the main desk and press [ E ] to sit.')
       } else if (playerState.hasSatDown && playerState.hasUsedTerminal && !playerState.hasOpenedDoor) {
         showWelcomeText = true
-        if (welcomeHint) welcomeHint.innerText = isTouchDevice ? 'OBJECTIVE: Go to the door and tap [ E ] to open it.' : 'OBJECTIVE: Go to the door and press [ E ] to open it.'
+        setText(welcomeHint, isTouchDevice ? 'OBJECTIVE: Go to the door and tap [ E ] to open it.' : 'OBJECTIVE: Go to the door and press [ E ] to open it.')
       }
     }
 
@@ -343,8 +256,8 @@ function UIManager({ playerState, setIsUIOpen, setIsGalleryOpen, isUIOpen, isTou
     
     if (mobileBtnAction) {
       mobileBtnAction.style.display = showMobileAction ? 'flex' : 'none'
-      if (showMobileAction) {
-        mobileBtnAction.innerText = actionLabel
+      if (showMobileAction && mobileBtnAction.dataset.key !== actionKey) {
+        setText(mobileBtnAction, actionLabel)
         mobileBtnAction.style.borderColor = actionColor
         mobileBtnAction.style.color = actionColor
         mobileBtnAction.style.boxShadow = `0 0 10px ${actionColor}80`
@@ -379,13 +292,14 @@ export default function App() {
   const [isTouchDevice, setIsTouchDevice] = useState(false)
   const [isPortrait, setIsPortrait] = useState(false)
 
-  const playerState = useRef(createPlayerState()).current
+  const [playerState] = useState(createPlayerState)
   const rigidBodyRef = useRef(null)
   const colliderRef = useRef(null)
   
   const [isUIOpen, setIsUIOpen] = useState(false)
   const [isGalleryOpen, setIsGalleryOpen] = useState(false) 
-  const [isLocked, setIsLocked] = useState(false)
+  // Before the first pointer capture the scene is playable with the keyboard.
+  const [isLocked, setIsLocked] = useState(null)
   const [showCameraHint, setShowCameraHint] = useState(false)
 
   useEffect(() => {
@@ -393,17 +307,8 @@ export default function App() {
       const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0
       setIsTouchDevice(hasTouch)
       setIsPortrait(window.innerHeight > window.innerWidth)
-      
-      if (hasTouch) {
-        try {
-          Object.defineProperty(document, 'pointerLockElement', {
-            get: () => document.body,
-            configurable: true
-          });
-        } catch(e) {}
-      }
     }
-    
+
     checkTouchAndOrientation() 
     window.addEventListener('resize', checkTouchAndOrientation)
     window.addEventListener('orientationchange', checkTouchAndOrientation)
@@ -414,8 +319,6 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const oldHint = document.getElementById('hint')
-    if (oldHint) oldHint.style.display = 'none'
 
     const onChange = () => {
       if (!('ontouchstart' in window)) {
@@ -441,15 +344,26 @@ export default function App() {
 
   useEffect(() => {
     const handleEsc = (e) => {
+      if (e.key === 'Escape' && hasLoaded && isLocked === null && !isUIOpen && !isGalleryOpen) setIsLocked(false)
       if (e.key === 'Escape') setIsGalleryOpen(false)
     }
     window.addEventListener('keydown', handleEsc)
     return () => window.removeEventListener('keydown', handleEsc)
-  }, [])
+  }, [hasLoaded, isLocked, isUIOpen, isGalleryOpen])
 
-  if (isTouchDevice && isPortrait && hasLoaded) {
-    return (
-      <div style={{ width: '100vw', height: '100vh', backgroundColor: '#050403', color: '#00ffcc', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: '"Sarpanch", monospace', textAlign: 'center', padding: '20px', overflow: 'hidden' }}>
+  useEffect(() => {
+    if (hasLoaded && !isUIOpen) return
+    // Ignore shortcuts even while the desktop itself (outside an input) has focus.
+    const shield = e => {
+      if (!e.target.closest?.('#THE-MISSING-OS')) e.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', shield, true)
+    return () => window.removeEventListener('keydown', shield, true)
+  }, [isUIOpen, hasLoaded])
+
+  const rotate = isTouchDevice && isPortrait && hasLoaded
+  const orientationHint = rotate && (
+      <div style={{ position: 'absolute', inset: 0, zIndex: 2147483647, boxSizing: 'border-box', width: '100vw', height: '100vh', backgroundColor: '#050403', color: '#00ffcc', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: '"Sarpanch", monospace', textAlign: 'center', padding: '20px', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', background: 'linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%)', backgroundSize: '100% 4px', pointerEvents: 'none' }} />
         
         <div style={{ zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -477,7 +391,6 @@ export default function App() {
         `}</style>
       </div>
     )
-  }
 
   const cleanPromptStyle = {
     position: 'absolute', bottom: isTouchDevice ? '10%' : '15%', left: '50%', transform: 'translateX(-50%)', 
@@ -490,9 +403,8 @@ export default function App() {
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
       
-      {!hasLoaded && (
-        <TerminalBootLoader setHasLoaded={setHasLoaded} isTouchDevice={isTouchDevice} />
-      )}
+      {orientationHint}
+      {!hasLoaded && <LoadingProgress />}
 
       {isTouchDevice && !isPortrait && hasLoaded && !isUIOpen && !isGalleryOpen && (
         <MobileGamepad playerState={playerState} />
@@ -580,7 +492,7 @@ export default function App() {
         </div>
       )}
 
-      {!isTouchDevice && !isLocked && !isUIOpen && !isGalleryOpen && hasLoaded && (
+      {!isTouchDevice && isLocked === false && !isUIOpen && !isGalleryOpen && hasLoaded && (
         <div style={{ position: 'absolute', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0, 0, 0, 0.85)', zIndex: 90, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: 'monospace', pointerEvents: 'none' }}>
           <h2 style={{ color: '#00ffcc', letterSpacing: '2px', marginBottom: '40px', fontSize: '2rem' }}>SYSTEM CONTROLS</h2>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px 40px', textTransform: 'uppercase', fontSize: '1.1rem' }}>
@@ -598,13 +510,13 @@ export default function App() {
         </div>
       )}
 
-      <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 75, near: 0.1, far: 2000 }}>
+      <Canvas onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', fail, { once: true })} shadows dpr={[1, 1.5]} camera={{ fov: 75, near: 0.1, far: 2000 }}>
         <color attach="background" args={['#000000']} />
         
         <Suspense fallback={null}>
           <Environment preset="city" />
 
-          <UIManager playerState={playerState} setIsUIOpen={setIsUIOpen} setIsGalleryOpen={setIsGalleryOpen} isUIOpen={isUIOpen} isTouchDevice={isTouchDevice} />
+          <UIManager playing={hasLoaded && isLocked !== false && !isGalleryOpen} playerState={playerState} setIsUIOpen={setIsUIOpen} setIsGalleryOpen={setIsGalleryOpen} isUIOpen={isUIOpen} isTouchDevice={isTouchDevice} />
           
           <SkyboxModel />
           <Earth />
@@ -616,15 +528,16 @@ export default function App() {
           <pointLight position={[0, 2.6, 0]} intensity={2} />
           <directionalLight position={[100, 50, 50]} intensity={1.5} castShadow shadow-mapSize={[1024, 1024]} />
 
-          <Physics gravity={[0, -9.81, 0]} paused={isUIOpen || isGalleryOpen || (!isLocked && !isTouchDevice)}>
+          <Physics gravity={[0, -9.81, 0]} paused={rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
             
+            {!hasLoaded && <FirstFrame start={() => setHasLoaded(true)} />}
             <LunarSurface />
             <RoomWall />
             
             <RespawnTrigger rigidBodyRef={rigidBodyRef} playerState={playerState} />
             <CreditsWhiteboard />
             <Room playerState={playerState} isUIOpen={isUIOpen} closeUI={() => setIsUIOpen(false)} />
-            <InteractiveChair playerState={playerState} rigidBodyRef={rigidBodyRef} setIsUIOpen={setIsUIOpen} />
+            <InteractiveChair playerState={playerState} rigidBodyRef={rigidBodyRef} />
             <InteractiveSofa playerState={playerState} rigidBodyRef={rigidBodyRef} />
             
             <InteractiveCrowbar playerState={playerState} />

@@ -44,7 +44,8 @@ const LiveGithubCalendar = ({ username }) => {
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 })
 
   useEffect(() => {
-    fetch(`https://github-contributions-api.deno.dev/${username}.json`)
+    const controller = new AbortController()
+    fetch(`https://github-contributions-api.deno.dev/${username}.json`, { signal: controller.signal })
       .then(res => {
         if (!res.ok) throw new Error("API Error")
         return res.json()
@@ -53,11 +54,12 @@ const LiveGithubCalendar = ({ username }) => {
         setData(resData)
         setLoading(false)
       })
-      .catch(err => {
-        console.error("GitHub API Error:", err)
+      .catch(() => {
+        if (controller.signal.aborted) return
         setError(true)
         setLoading(false)
       })
+    return () => controller.abort()
   }, [username])
 
   // If API fails, silently fall back to the simulated graph so the UI never breaks
@@ -142,7 +144,8 @@ export default function GithubClone() {
   const [activeTab, setActiveTab] = useState('overview');
 
   useEffect(() => {
-    fetch('https://api.github.com/users/pratyushwinorlearn/repos?sort=updated&per_page=100')
+    const controller = new AbortController()
+    fetch('https://api.github.com/users/pratyushwinorlearn/repos?sort=updated&per_page=100', { signal: controller.signal })
       .then(response => response.json())
       .then(data => {
         if (Array.isArray(data)) {
@@ -150,10 +153,11 @@ export default function GithubClone() {
         }
         setIsLoading(false);
       })
-      .catch(error => {
-        console.error('Error fetching GitHub repos:', error);
+      .catch(() => {
+        if (controller.signal.aborted) return
         setIsLoading(false);
       });
+    return () => controller.abort()
   }, []);
 
   const getTabStyle = (tabName) => ({

@@ -28,19 +28,14 @@ export default function InteractiveSofa({ playerState, rigidBodyRef }) {
         if (now - lastPressTime.current < 500) return;
         lastPressTime.current = now;
 
-        setIsSitting((prev) => {
-          const nextState = !prev
-          playerState.isSitting = nextState 
-          
-          if (!nextState && rigidBodyRef.current) {
-            rigidBodyRef.current.setNextKinematicTranslation({
-              x: sofaX,
-              y: 1.5, 
-              z: sofaZ + 1.5 
-            })
-          }
-          
-          return nextState
+        const next = !playerState.isSitting
+        setIsSitting(next)
+        playerState.isSitting = next
+        playerState.sitType = next ? 'sofa' : null
+        rigidBodyRef.current?.setNextKinematicTranslation(next ? {
+          x: sofaX + playerSitOffsetX, y: playerSitHeight, z: sofaZ + playerSitOffsetZ
+        } : {
+          x: sofaX, y: 1.5, z: sofaZ + 1.5
         })
       }
     }
@@ -59,16 +54,6 @@ export default function InteractiveSofa({ playerState, rigidBodyRef }) {
       setIsNear(closeEnough)
     }
 
-    if (isSitting && rigidBodyRef.current) {
-      playerState.isSitting = true 
-      playerState.sitType = 'sofa'
-      
-      rigidBodyRef.current.setNextKinematicTranslation({
-        x: sofaX + playerSitOffsetX,
-        y: playerSitHeight,  
-        z: sofaZ + playerSitOffsetZ
-      })
-    }
   })
 
   return (

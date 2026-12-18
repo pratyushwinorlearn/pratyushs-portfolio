@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { PointerLockControls } from '@react-three/drei'
 import { useRapier } from '@react-three/rapier'
@@ -19,7 +19,7 @@ const SOFA_TPP_DISTANCE = 2.8
 const SOFA_TPP_HEIGHT_OFFSET = 0.5
 const TPP_MIN_DISTANCE = 0.5
 
-const CONTROLS_MOUNT_DELAY_MS = 60
+
 
 export default function CameraRig({ playerState, rigidBodyRef }) {
   const { camera } = useThree()
@@ -29,20 +29,18 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
   const isCrouching = useRef(false)
   const currentEyeOffset = useRef(STAND_EYE_OFFSET)
 
-  const [controlsReady, setControlsReady] = useState(false)
+  const [forward, headPos, dir, finalPos] = useMemo(() => Array.from({ length: 4 }, () => new THREE.Vector3()), [])
   
   // 🚨 NEW: Detect mobile device to disable PointerLock
   const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)
 
   useEffect(() => {
     camera.rotation.order = 'YXZ'
-    const t = setTimeout(() => setControlsReady(true), CONTROLS_MOUNT_DELAY_MS)
-    return () => clearTimeout(t)
   }, [camera])
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.code === 'KeyV') {
+      if (!e.repeat && e.code === 'KeyV') {
         playerState.mode = playerState.mode === 'fpp' ? 'tpp' : 'fpp'
       }
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
@@ -103,7 +101,7 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
       1 - Math.exp(-TRANSITION_SPEED * delta) 
     )
 
-    const headPos = playerState.position.clone()
+    headPos.copy(playerState.position)
     headPos.y += currentEyeOffset.current
 
     if (playerState.mode === 'fpp') {
@@ -114,7 +112,6 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
       return
     }
 
-    const forward = new THREE.Vector3()
     camera.getWorldDirection(forward)
 
     if (isNaN(forward.x) || forward.lengthSq() === 0) {
@@ -125,7 +122,7 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
 
     if (rigidBodyRef.current) {
       try {
-        const dir = forward.clone().multiplyScalar(-1)
+        dir.copy(forward).negate()
         const ray = new rapier.Ray(
           { x: headPos.x, y: headPos.y, z: headPos.z },
           { x: dir.x, y: dir.y, z: dir.z }
@@ -150,8 +147,7 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
       currentDistance.current = nextDistance
     }
 
-    const finalPos = headPos
-      .clone()
+    finalPos.copy(headPos)
       .addScaledVector(forward, -currentDistance.current)
 
     finalPos.y += targetTppHeight * (currentDistance.current / targetTppDistance)
@@ -165,5 +161,5 @@ export default function CameraRig({ playerState, rigidBodyRef }) {
   })
 
   // 🚨 FIX: Ensure PointerLock is NEVER mounted on touch devices!
-  return controlsReady && !isTouchDevice ? <PointerLockControls /> : null
+  return !isTouchDevice ? <PointerLockControls /> : null
 }
