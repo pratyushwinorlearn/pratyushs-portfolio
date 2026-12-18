@@ -61,6 +61,13 @@ for (let i = 0; i < points.count; i++) {
 }
 stone.computeVertexNormals()
 
+function groundLighting(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',
+    `#include <lights_fragment_end>
+    reflectedLight.indirectDiffuse *= 0.48;
+    reflectedLight.directDiffuse *= 1.40;`)
+}
+
 export default function LunarSurface() {
   const { rapier } = useRapier()
   const instances = useRef()
@@ -73,7 +80,7 @@ export default function LunarSurface() {
     <RigidBody type="fixed" colliders={false}>
       <TrimeshCollider args={[ground.attributes.position.array, ground.index.array, rapier.TriMeshFlags.FIX_INTERNAL_EDGES]} />
       <mesh geometry={ground} receiveShadow>
-        <meshStandardMaterial vertexColors color="#808080" map={dust} roughness={1}
+        <meshStandardMaterial vertexColors color="#808080" map={dust} roughness={1} onBeforeCompile={groundLighting}
           normalMap={normals} envMapIntensity={.08} />
       </mesh>
       <instancedMesh ref={instances} args={[stone, undefined, rocks.length]}>

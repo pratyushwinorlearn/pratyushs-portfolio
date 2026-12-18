@@ -1,10 +1,10 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { CuboidCollider, RigidBody, useRapier } from '@react-three/rapier'
-import { mergeBufferGeometries } from 'three-stdlib'
+import { mergeBufferGeometries, SimplexNoise } from 'three-stdlib'
 import * as THREE from 'three'
 import { groundHeight, seededRandom } from '../utils/lunarTerrain.js'
-import { PRAGYAN_SPEED, pragyanRoute, routeLength } from '../utils/pragyanRoute.js'
+import { landingSite as site, PRAGYAN_SPEED, pragyanRoute, routeLength } from '../utils/pragyanRoute.js'
 
 function texture(size, paint) {
   const canvas = document.createElement('canvas')
@@ -16,13 +16,13 @@ function texture(size, paint) {
   return map
 }
 
-const foil = texture(128, ctx => {
+const foil = texture(256, ctx => {
   const rng = seededRandom(232023)
-  ctx.fillStyle = '#a7772f'
-  ctx.fillRect(0, 0, 128, 128)
-  for (let i = 0; i < 740; i++) {
-    ctx.strokeStyle = rng() < .5 ? '#fff0af29' : '#36270136'
-    const x = rng()*128, y = rng()*128, w = 2+rng()*18
+  ctx.fillStyle = '#d0a849'
+  ctx.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 850; i++) {
+    ctx.strokeStyle = rng() < .5 ? '#fff4b025' : '#60400120'
+    const x = rng()*256, y = rng()*256, w = 2+rng()*20
     ctx.beginPath()
     ctx.moveTo(x, y)
     ctx.lineTo(x+w, y+5*rng())
@@ -32,23 +32,46 @@ const foil = texture(128, ctx => {
 })
 
 const cells = texture(128, ctx => {
-  ctx.fillStyle = '#344358'
+  ctx.fillStyle = '#353d45'
   ctx.fillRect(0, 0, 128, 128)
   for (let y = 2; y < 125; y += 9) for (let x = 2; x < 125; x += 8) {
-    ctx.fillStyle = (x+y)%5 < 2 ? '#172c60' : '#243871'
+    ctx.fillStyle = (x+y)%5 < 2 ? '#151922' : '#212936'
     ctx.fillRect(x, y, 7, 8)
-    ctx.fillStyle = '#6e8bb0'
+    ctx.fillStyle = '#718091'
     ctx.fillRect(x+5, y, .5, 7)
   }
 })
 
 const materials = {
-  gold: new THREE.MeshStandardMaterial({map:foil, roughness:.66, metalness:.44, envMapIntensity:.48}),
+  gold: new THREE.MeshStandardMaterial({map:foil, roughness:.38, metalness:.79, envMapIntensity:.65, flatShading:true}),
   silver: new THREE.MeshStandardMaterial({color:'#9eacb7', roughness:.55, metalness:.61, envMapIntensity:.45}),
   frame: new THREE.MeshStandardMaterial({color:'#34363b', roughness:.87}),
   iron: new THREE.MeshStandardMaterial({color:'#181d24', roughness:.83, metalness:.28}),
   blue: new THREE.MeshStandardMaterial({map:cells, roughness:.52, metalness:.23, envMapIntensity:.2}),
-  white: new THREE.MeshStandardMaterial({color:'#e4e6dd', roughness:.8})
+  white: new THREE.MeshStandardMaterial({color:'#e4e6dd', roughness:.8}),
+  lens: new THREE.MeshStandardMaterial({color:'#253631', roughness:.19, metalness:.45})
+}
+
+const wrinkle = new SimplexNoise({random: seededRandom(3018)})
+function blanket(w, h, d, phase) {
+  const segments = size => Math.max(1,Math.ceil(size/.028))
+  const geometry = new THREE.BoxGeometry(w,h,d,segments(w),segments(h),segments(d))
+  const {position, normal} = geometry.attributes
+  const depth = Math.min(.036,Math.min(w,h,d)*.55)
+  // Let adjacent faces meet at the seams while the faces buckle between their edges.
+  for (let i=0;i<position.count;i++) {
+    const x=position.getX(i), y=position.getY(i), z=position.getZ(i)
+    const nx=normal.getX(i), ny=normal.getY(i), nz=normal.getZ(i)
+    const seam=Math.min(nx ? 1 : w/2-Math.abs(x),ny ? 1 : h/2-Math.abs(y),nz ? 1 : d/2-Math.abs(z))
+    const fold = wrinkle.noise4d(x*19+y*8+phase,y*5,z*13+x*4,.8)
+    const crimp = wrinkle.noise4d(x*33-y*12,y*27+phase,z*29,.3)
+    const ridge = Math.max(0,1-Math.abs(fold)/.75)
+    const relief = depth*THREE.MathUtils.smoothstep(seam,0,.045)*
+      (.70*ridge**2+.24*crimp-.29)
+    position.setXYZ(i,x+nx*relief,y+ny*relief,z+nz*relief)
+  }
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 function assembly(build) {
@@ -60,6 +83,8 @@ function assembly(build) {
   const box = (mat, w, h, d, x, y, z, rx = 0, ry = 0) => {
     add(mat, new THREE.BoxGeometry(w,h,d).rotateX(rx).rotateY(ry).translate(x,y,z))
   }
+  const wrap = (w,h,d,x,y,z,rx=0,ry=0) =>
+    add('gold',blanket(w,h,d,x*13+z*7).rotateX(rx).rotateY(ry).translate(x,y,z))
   const rod = (mat, start, end, radius, endRadius = radius, sides = 16) => {
     const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end)
     const diff = b.clone().sub(a)
@@ -67,7 +92,11 @@ function assembly(build) {
     add(mat, new THREE.CylinderGeometry(endRadius,radius,diff.length(),sides)
       .applyQuaternion(q).translate(...a.lerp(b,.5)))
   }
-  build({add, box, rod})
+  const cable = (mat, points, radius=.006) => {
+    const path = new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)))
+    add(mat,new THREE.TubeGeometry(path,24,radius,8))
+  }
+  build({add, box, rod, wrap, cable})
   return [...parts].map(([mat, pieces]) => {
     const geometry = mergeBufferGeometries(pieces)
     pieces.forEach(piece => piece.dispose())
@@ -79,71 +108,111 @@ function Parts({model}) {
   return model.map(({mat,geometry}) => <mesh key={mat} geometry={geometry} material={materials[mat]} castShadow receiveShadow />)
 }
 
-const site = {x:-4.2, z:13.45, yaw:2.43}
 const floor = groundHeight(site.x,site.z)
-const lightTarget = new THREE.Object3D()
-lightTarget.position.set(site.x, floor, site.z-2)
 function heightAt(x,z) {
   const c = Math.cos(site.yaw), s = Math.sin(site.yaw)
   return groundHeight(site.x+c*x+s*z, site.z-s*x+c*z) - floor
 }
-const lander = assembly(({add,box,rod}) => {
-  box('gold',1.92,1.15,1.7,0,1.38,0)
-  box('silver',2.02,.10,1.82,0,.81,0)
-  box('gold',2.08,.073,1.83,0,2,0)
-  add('gold', new THREE.SphereGeometry(.39,48,24,0,2*Math.PI,0,Math.PI/2).translate(0,2.04,-.17))
+const lander = assembly(({add,box,rod,wrap,cable}) => {
+  box('frame',1.87,1.16,1.58,0,1.39,-.05)
+  wrap(1.97,.073,1.83,0,2.003,0)
+  wrap(1.84,1.11,.14,0,1.39,-.877)
+  wrap(1.05,1.05,.112,0,1.44,.812)
+  wrap(1.72,.39,1.41,0,.69,-.05)
+  box('white',1.95,.091,1.78,0,.828,0)
+  box('silver',1.85,.035,1.72,0,.765,0)
+  const dome = new THREE.SphereGeometry(.43,56,32,0,2*Math.PI,0,Math.PI/2)
+  const skin = dome.attributes.position
+  for (let i=0;i<skin.count;i++) {
+    const x=skin.getX(i), y=skin.getY(i), z=skin.getZ(i)
+    const ripple=1+.04*wrinkle.noise4d(x*31,y*19,z*29,0)*Math.min(1,10*y)
+    skin.setXYZ(i,x*ripple,y*ripple,z*ripple)
+  }
+  dome.computeVertexNormals()
+  add('gold',dome.scale(1.22,1.17,1.10).translate(.12,2.045,-.27))
+  add('silver',new THREE.TorusGeometry(.43,.014,12,64)
+    .rotateX(Math.PI/2).scale(1.22,1,1.1).translate(.12,2.045,-.27))
   for(const x of [-1,1]) {
-    box('blue',1.39,.99,.055, x*.98,1.37,-.028,0,Math.PI/2)
-    box('silver',.09,.11,1.48,x*.92,2.02,0)
+    wrap(.16,1.18,1.73,x*.905,1.40,0)
+    wrap(.36,1.18,.22,x*.69,1.43,.86)
+    for (const z of [-.41,.37]) {
+      box('iron',.72,1.16,.06,x*1.045,1.368,z,.16,Math.PI/2*x)
+      box('blue',.67,1.106,.066,x*1.067,1.366,z,.16,Math.PI/2*x)
+      for(const y of [.968,1.365,1.78])
+        box('silver',.055,.028,.095,x*(1.075+(.16*(1.36-y))),y,z+.32)
+    }
+    box('silver',.078,.093,1.68,x*.9,2.02,0)
     for(const z of [-1,1]) {
       const fx=x*1.53, fz=z*1.32
       const fy=heightAt(fx,fz)
-      rod('iron',[fx,fy-.008,fz],[fx,fy+.062,fz],.19,.19,32)
-      rod('silver',[fx,fy+.062,fz],[fx,fy+.107,fz],.177,.106,32)
-      rod('gold',[fx,fy+.08,fz],[x*.84,1.56,z*.7],.056,.076)
-      rod('frame',[x*.88,1.46,z*.74],[x*1.02,1.14,z*.86],.082,.062)
-      rod('silver',[fx,fy+.15,fz],[x*.50,.84,z*.72],.038)
-      rod('silver',[fx,fy+.19,fz],[x*.82,.86,z*.40],.037)
-      rod('iron',[x*.59,.49,z*.55],[x*.59,.82,z*.55],.18,.071,28)
-      add('frame',new THREE.TorusGeometry(.171,.012,8,32).rotateX(Math.PI/2).translate(x*.59,.49,z*.55))
-      rod('silver',[x*.45,2.02,z*.57],[x*.29,2.61,z*.32],.016)
+      const lower = [fx,fy+.10,fz], upper = [x*.82,1.62,z*.67]
+      rod('iron',[fx,fy-.008,fz],[fx,fy+.052,fz],.202,.208,44)
+      rod('silver',[fx,fy+.05,fz],lower,.20,.11,40)
+      rod('silver',lower,upper,.046,.049,24)
+      const strut = new THREE.Vector3(...upper).sub(new THREE.Vector3(...lower))
+      const hinge = new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP,strut.clone().normalize())
+      add('gold',blanket(.116,strut.length()*.72,.116,fx*fz).applyQuaternion(hinge)
+        .translate(...new THREE.Vector3(...lower).addScaledVector(strut,.59)))
+      rod('white',[fx,fy+.16,fz],[x*.48,.87,z*.66],.044,.063,24)
+      rod('white',[fx,fy+.17,fz],[x*.83,.89,z*.39],.043,.059,24)
+      add('iron',new THREE.LatheGeometry([[.064,.82],[.072,.72],[.113,.59],[.173,.425],
+        [.169,.405],[.153,.406],[.128,.52],[.065,.7]].map(([r,y])=>new THREE.Vector2(r,y)),56)
+        .translate(x*.55,0,z*.54))
+      add('silver',new THREE.TorusGeometry(.166,.012,12,52).rotateX(Math.PI/2).translate(x*.55,.418,z*.54))
+      rod('gold',[x*.62,2.016,z*.54],[x*.28,2.69,z*.21],.038,.026,22)
       for(let i=0;i<5;i++){
         rod('silver',[x*(.37+i*.125),2.038,z*.82],[x*(.37+i*.125),2.075,z*.82],.012)
       }
     }
-    rod('silver',[x*.29,2.61,-.32],[x*.29,2.61,.32],.016)
+    for(const y of [1.19,1.69]){
+      box('silver',.155,.129,.07,x*.715,y,.981)
+      rod('iron',[x*.72,y,.99],[x*.72,y,1.055],.046,.039,32)
+      rod('lens',[x*.72,y,1.055],[x*.72,y,1.06],.033,.032,32)
+    }
+    wrap(.215,.23,.25,x*.91,1.59,.62)
+    wrap(.185,.24,.24,x*.98,1.82,.39,.22)
+    cable('iron',[[x*.24,2.71,.19],[x*.27,2.49,.31],[x*.35,2.26,.53],[x*.51,2.03,.61],[x*.7,1.96,.86],[x*.7,1.72,1.005]])
+    cable('silver',[[x*.82,2.02,-.65],[x*1.024,1.8,-.73],[x*1.11,1.53,-.78],[x*1.047,1.17,-.69]],.009)
+    cable('frame',[[x*.71,1.19,1.04],[x*.85,1.01,1.16],[x*.73,.99,1.05],[x*.62,1.11,.89]])
   }
-  rod('silver',[-.29,2.61,-.32],[.29,2.61,-.32],.016)
-  rod('silver',[-.29,2.61,.32],[.29,2.61,.32],.016)
-  rod('silver',[.67,2.03,.5],[.67,2.74,.5],.018)
-  rod('silver',[.56,2.65,.5],[.78,2.65,.5],.012)
-  box('frame',.68,.48,.045,0,1.11,.865)
-  box('white',.25,.10,.052,-.60,1.85,.866)
-  box('blue',.52,.65,.041,-.63,1.4,.9,-.13)
-  for(let y of [1.16,1.29,1.42,1.55]){
-    box('frame',.22,.035,.047,.65,y,.874)
-  }
-  box('iron',.13,.11,.13,.63,1.66,.88)
-  rod('silver',[-.7,2.02,.41],[-.72,2.27,.47],.027)
-  const dish = new THREE.LatheGeometry([[0,0],[.065,.007],[.12,.021],[.16,.047],[.18,.067]]
-    .map(([r,y])=>new THREE.Vector2(r,y)),48)
-  add('silver',dish.rotateX(1.06).translate(-.72,2.28,.47))
-  rod('gold',[-.72,2.28,.47],[-.72,2.37,.61],.019,.012,20)
+  wrap(.74,.07,.46,0,2.71,0)
+  for(const x of [-.28,-.09,.09,.28])rod('white',[x,2.75,-.08],[x,2.95,-.08],.023,.02,20)
+  wrap(.24,.14,.28,-.73,2.082,.28,.18)
+  box('white',.144,.088,.15,-.795,2.17,.32,.23)
+  wrap(.20,.13,.22,.69,2.07,-.50)
+  rod('silver',[.69,2.13,-.50],[.74,2.36,-.53],.027,.02,24)
+  rod('white',[.74,2.33,-.53],[.75,2.43,-.539],.028,.023,24)
+  box('white',.095,.39,.13,-.862,1.17,.893,-.12)
+  box('frame',.052,.18,.016,-.861,1.17,.967,-.12)
+  for (const y of [1.105,1.135,1.165,1.195])
+    box('silver',.036,.011,.024,-.861,y,.98)
+  cable('gold',[[-.86,1.13,1.0],[-.99,1.02,1.06],[-1.04,.89,.95],[-.965,.89,.75],[-.87,.88,.66]],.012)
+  box('iron',.54,.39,.075,0,1.024,.862)
+  box('gold',.11,.36,.11,-.39,1.02,.94)
+  box('gold',.11,.36,.11,.39,1.02,.94)
   const top = .88, end = 3.2, lip = heightAt(0,end)+.045
   const ramp = new THREE.Vector3(0,lip-top,end-.89)
   const angle = Math.atan2(top-lip,end-.89)
   const mid = (end+.89)/2
-  box('frame',.68,.055,ramp.length(),0,(top+lip)/2,mid,angle)
-  for(const x of [-.29,.29]) rod('silver',[x,top+.045,.89],[x,lip+.045,end],.027)
-  for(let i=1;i<=12;i++) {
-    const f=i/13
-    box('silver',.54,.019,.038,0,THREE.MathUtils.lerp(top,lip,f)+.035,THREE.MathUtils.lerp(.89,end,f),angle)
+  for(const x of [-.235,.235]){
+    box('iron',.234,.062,ramp.length(),x,(top+lip)/2,mid,angle)
+    box('gold',.029,.076,ramp.length(),Math.sign(x)*.355,(top+lip)/2,mid,angle)
+    for(let i=1;i<=10;i++) {
+      const f=i/11, y=THREE.MathUtils.lerp(top,lip,f)+.03, z=THREE.MathUtils.lerp(.89,end,f)
+      rod('silver',[x+.07,y,z],[x+.07,y+.009,z],.012,.012,12)
+    }
   }
+  for(const f of [.08,.34,.73,.93]){
+    const y=THREE.MathUtils.lerp(top,lip,f), z=THREE.MathUtils.lerp(.89,end,f)
+    box('frame',.51,.045,.16,0,y,z,angle)
+  }
+  wrap(.42,.081,.265,0,THREE.MathUtils.lerp(top,lip,.76)+.06,THREE.MathUtils.lerp(.89,end,.76),angle)
+  box('white',.21,.008,.12,0,lip+.034,end-.13,angle)
 })
 
-const rover = assembly(({add,box,rod})=>{
-  box('gold',.56,.22,.74,0,.23,0)
-  box('silver',.58,.038,.75,0,.354,0)
+const rover = assembly(({add,box,rod,wrap,cable})=>{
+  wrap(.56,.22,.74,0,.23,0)
+  wrap(.58,.042,.75,0,.354,0)
   box('silver',.66,.56,.038,0,.58,-.274,-.31)
   box('blue',.619,.52,.042,0,.58,-.272,-.31)
   for (const x of [-.24,.24]) {
@@ -154,6 +223,7 @@ const rover = assembly(({add,box,rod})=>{
     rod('iron',[x,.397,.38],[x,.397,.409],.022,.019,24)
     add('blue',new THREE.SphereGeometry(.016,16,8,0,2*Math.PI,0,Math.PI/2)
       .rotateX(Math.PI/2).translate(x,.397,.403))
+    cable('iron',[[x,.395,.331],[x,.398,.224],[x,.371,.08],[x*.94,.37,-.12],[x,.44,-.29],[x,.52,-.315]],.004)
     for(let i=0;i<5;i++)
       box('frame',.014,.055,.022,Math.sign(x)*.284,.225,i*.087-.15)
   }
@@ -163,13 +233,13 @@ const rover = assembly(({add,box,rod})=>{
 
 const wheelRadius=.113
 const wheel = assembly(({add,rod})=>{
-  add('iron',new THREE.TorusGeometry(.086,.023,16,48).rotateY(Math.PI/2))
+  add('frame',new THREE.TorusGeometry(.086,.023,16,48).rotateY(Math.PI/2))
   for(const x of [-.024,.024]){
     add('frame',new THREE.TorusGeometry(.080,.007,8,48).rotateY(Math.PI/2).translate(x,0,0))
   }
   for(let i=0;i<20;i++){
     const a = i*Math.PI/10
-    add('iron',new THREE.BoxGeometry(.053,.018,.019)
+    add('silver',new THREE.BoxGeometry(.053,.018,.019)
       .rotateY((i%2 ? 1 : -1)*.24).translate(0,.104,0).rotateX(a))
   }
   for(let i=0;i<6;i++) {
@@ -233,15 +303,8 @@ function Pragyan() {
   </group>
 }
 
-export default function Chandrayaan({sunlight}) {
+export default function Chandrayaan() {
   return <>
-    {/* Offset the light and target together to keep the visible Sun's direction. */}
-    <primitive object={lightTarget}/>
-    <directionalLight target={lightTarget} intensity={1.5} castShadow
-      position={sunlight.map((v,i)=>v+lightTarget.position.getComponent(i))}
-      shadow-mapSize={[1024,1024]} shadow-normalBias={.018} shadow-bias={-.00012}
-      shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9}
-      shadow-camera-near={109} shadow-camera-far={137}/>
     <group name="Vikram" position={[site.x,floor,site.z]} rotation-y={site.yaw}>
       <Parts model={lander}/>
       <RigidBody type="fixed" colliders={false}>
