@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react'
-import { useGLTF, useVideoTexture, Html } from '@react-three/drei'
+import { useGLTF, Html } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three' 
-import { fail } from '../boot'
+import { tune } from '../signal'
 
 const loadDesktop = () => import('./PortfolioOS.jsx')
 const up = new THREE.Vector3(0, 1, 0)
@@ -17,8 +17,8 @@ class DesktopBoundary extends React.Component {
   }
 }
 
-function Connection({ closeUI, wallpaper, setWallpaper, video }) {
-  const canvas = useRef()
+function Connection({ closeUI, wallpaper, setWallpaper, flicker }) {
+  const signal = useRef()
   const [PortfolioOS, setDesktop] = useState(null)
   const [synced, setSynced] = useState(false)
   const [error, setError] = useState(false)
@@ -32,35 +32,21 @@ function Connection({ closeUI, wallpaper, setWallpaper, video }) {
     }).catch(() => { if (live) setError(true) }).finally(() => clearTimeout(timer))
     return () => { live = false; clearTimeout(timer) }
   }, [])
-  React.useEffect(() => {
-    const target = canvas.current
-    if (synced || error || !target) return
-    const context = target.getContext('2d', { alpha: false })
-    if (!context) return
-    // Reuse the video already decoded for every TV, including its current playback time.
-    const schedule = video.requestVideoFrameCallback
-      ? callback => video.requestVideoFrameCallback(callback)
-      : callback => requestAnimationFrame(callback)
-    const cancel = video.cancelVideoFrameCallback
-      ? id => video.cancelVideoFrameCallback(id)
-      : id => cancelAnimationFrame(id)
-    let frame
-    function draw() {
-      if (video.readyState >= 2) context.drawImage(video, 0, 0, target.width, target.height)
-      frame = schedule(draw)
-    }
-    draw()
-    return () => cancel(frame)
-  }, [video, synced, error])
+  React.useLayoutEffect(() => {
+    const container = signal.current
+    if (synced || error || !container) return
+    // Display the very same canvas already used as the TVs' texture.
+    container.prepend(flicker)
+    return () => { if (flicker.parentNode === container) flicker.remove() }
+  }, [flicker, synced, error])
 
   if (error) return <button onClick={closeUI}>Signal unavailable. Disconnect to retry.</button>
   return <>
     {PortfolioOS && <DesktopBoundary close={closeUI}>
       <PortfolioOS closeUI={closeUI} wallpaper={wallpaper} setWallpaper={setWallpaper} />
     </DesktopBoundary>}
-    {!synced && <div className={PortfolioOS ? 'signal color sync' : 'signal color'}
+    {!synced && <div ref={signal} className={PortfolioOS ? 'signal color sync' : 'signal color'}
       onAnimationEnd={() => setSynced(true)}>
-      <canvas ref={canvas} width="960" height="540" />
       <span role="status">{PortfolioOS ? 'SIGNAL LOCKED' : 'SIGNAL ACQUISITION'}</span>
     </div>}
   </>
@@ -73,18 +59,24 @@ const hingePosition = new THREE.Vector3(1.24, 0, -2.518)
 
 export default function Room({ photo, playerState, isUIOpen, closeUI, ...props }) {
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
-  const networkVideo = useVideoTexture('/videos/network.mp4', { unsuspend: 'loadeddata', onerror: fail, start: false })
+  const signalTexture = React.useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 240
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.minFilter = THREE.LinearFilter
+    texture.generateMipmaps = false
+    return texture
+  }, [])
   const rotation = React.useMemo(() => new THREE.Quaternion(), [])
   React.useEffect(() => {
-    const video = networkVideo.image
-    const playback = () => document.hidden ? video.pause() : video.play().catch(() => {})
-    playback()
-    document.addEventListener('visibilitychange', playback)
+    const stop = tune(signalTexture.image, true, () => { signalTexture.needsUpdate = true })
     return () => {
-      document.removeEventListener('visibilitychange', playback)
-      video.pause()
+      stop()
+      signalTexture.dispose()
     }
-  }, [networkVideo])
+  }, [signalTexture])
 
   const doorRigidBodyRef = useRef(null)
   const doorAngle = useRef(0)
@@ -156,7 +148,7 @@ export default function Room({ photo, playerState, isUIOpen, closeUI, ...props }
           <mesh geometry={nodes.Object_50.geometry} material={materials.IS4_SalaControl_MonitorT2_1__3__SalaControl_Props_Mobile_0_Bake} position={[1.954, 0.049, -5.208]} rotation={[0, 0.806, 0]} scale={0.01} />
           
           <mesh geometry={nodes.Object_52.geometry} position={[3.706, 1.195, -3.981]} rotation={[0, -0.019, 0]} scale={0.01}>
-            <meshBasicMaterial map={networkVideo} toneMapped={false} />
+            <meshBasicMaterial map={signalTexture} toneMapped={false} />
           </mesh>
 
           <mesh geometry={nodes.Object_54.geometry} material={materials.IS4_SalaControl_MonitorT3_1__1__SalaControl_Props_Mobile_0_Bake} position={[3.617, 0.862, -3.512]} rotation={[0, -0.258, 0]} scale={0.01} />
@@ -170,7 +162,7 @@ export default function Room({ photo, playerState, isUIOpen, closeUI, ...props }
           <mesh geometry={nodes.Object_70.geometry} material={materials.OfficeWoodTable_IS8_TXT_Office_Props_Mobile_0_Baked} position={[-2.089, 0.059, -3.337]} rotation={[0, -Math.PI / 2, 0]} scale={[0.007, 0.01, 0.01]} />
           
           <mesh geometry={nodes.Object_74.geometry} position={[3.59, 1.723, -4.116]} rotation={[-Math.PI, -0.081, -Math.PI]} scale={0.01}>
-            <meshBasicMaterial map={networkVideo} toneMapped={false} />
+            <meshBasicMaterial map={signalTexture} toneMapped={false} />
           </mesh>
           
           <mesh geometry={nodes.Object_76.geometry} material={materials.Telephone_telefono_mobile_0_Baked} position={[3.231, 0.868, -3.34]} rotation={[-Math.PI, 0, Math.PI]} scale={[-0.01, 0.01, 0.01]} />
@@ -212,7 +204,7 @@ export default function Room({ photo, playerState, isUIOpen, closeUI, ...props }
             opacity: isUIOpen ? 1 : 0, pointerEvents: isUIOpen ? 'auto' : 'none', 
             backgroundColor: isUIOpen ? '#0a0a0a' : 'transparent', transition: 'opacity 0.3s ease',
           }}>
-            {isUIOpen && <Connection closeUI={closeUI} wallpaper={wallpaper} setWallpaper={setWallpaper} video={networkVideo.image} />}
+            {isUIOpen && <Connection closeUI={closeUI} wallpaper={wallpaper} setWallpaper={setWallpaper} flicker={signalTexture.image} />}
           </div>
         </Html>
       </group>

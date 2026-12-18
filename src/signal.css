@@ -22,8 +22,6 @@ html,body,#root { margin:0; height:100%; background:black; overflow:clip }
 #station .signal { position:absolute; inset:0 }
 #station .signal::after { background-image:linear-gradient(transparent 55%,rgba(0,0,0,.74)),repeating-linear-gradient(transparent 0 2px,#0003 2px 3px) }
 .signal.color { position:absolute; inset:0; z-index:2000; display:grid; place-items:center; pointer-events:none }
-.signal.color canvas { object-fit:cover; image-rendering:auto }
-.signal.color::after { display:none }
 .signal.color span { position:relative; padding:12px 20px; background:black; color:white; font:20px Plex,Consolas,monospace; letter-spacing:.15em }
 .signal.sync { animation:sync 1.16s forwards }
 @keyframes sync { 0%,48% { opacity:1 } 70% { transform:scaleY(.98); opacity:.85 } 100% { opacity:0 } }
