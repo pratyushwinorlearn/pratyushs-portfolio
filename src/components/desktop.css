@@ -75,3 +75,5 @@
   .lights button::before { width:21px; height:21px }
   .window-title-bar { height:50px; font-size:18px }
 }
+
+.os-container[data-fullscreen=true] > :is(.os-menu,.dock) { display:none }

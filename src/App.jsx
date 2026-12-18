@@ -49,6 +49,38 @@ function setText(node, value) {
   if (node && node.textContent !== value) node.textContent = value
 }
 
+const sunlight = [100, 50, 50]
+const sunOffset = new THREE.Vector3(...sunlight).setLength(620)
+
+function Sun() {
+  const sprite = useRef()
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 256
+    const ctx = canvas.getContext('2d')
+    const glow = ctx.createRadialGradient(128, 128, 0, 128, 128, 128)
+    glow.addColorStop(0, '#ffffff')
+    glow.addColorStop(.105, '#fffbe6')
+    glow.addColorStop(.115, '#ffe0a890')
+    glow.addColorStop(.2, '#ffd89a35')
+    glow.addColorStop(.48, '#ffdfb010')
+    glow.addColorStop(1, '#ffdfb000')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, 256, 256)
+    const map = new THREE.CanvasTexture(canvas)
+    map.colorSpace = THREE.SRGBColorSpace
+    return map
+  }, [])
+  useEffect(() => () => texture.dispose(), [texture])
+  // Keep the Sun at optical infinity while allowing terrain and walls to occlude it.
+  useFrame(({ camera }) => sprite.current.position.copy(camera.position).add(sunOffset))
+  return (
+    <sprite ref={sprite} scale={[182, 182, 1]}>
+      <spriteMaterial map={texture} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+    </sprite>
+  )
+}
+
 function Earth() {
   const earthRef = useRef()
   const earthTexture = useTexture('/earth-texture.jpg')
@@ -520,13 +552,14 @@ export default function App() {
           
           <SkyboxModel />
           <Earth />
+          <Sun />
           
           <AdaptiveDpr pixelated />
           <AdaptiveEvents />
           
           <ambientLight intensity={1.5} />
           <pointLight position={[0, 2.6, 0]} intensity={2} />
-          <directionalLight position={[100, 50, 50]} intensity={1.5} castShadow shadow-mapSize={[1024, 1024]} />
+          <directionalLight position={sunlight} intensity={1.5} castShadow shadow-mapSize={[1024, 1024]} />
 
           <Physics gravity={[0, -9.81, 0]} paused={rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
             

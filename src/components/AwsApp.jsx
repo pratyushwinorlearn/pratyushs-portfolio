@@ -68,8 +68,11 @@ export default function AwsApp() {
   const onMove = (e) => {
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    rawX.set(e.clientX - rect.left + 180);
-    rawY.set(e.clientY - rect.top + 0);
+    const { offsetWidth, offsetHeight } = containerRef.current;
+    const px = (e.clientX - rect.left) * offsetWidth / rect.width;
+    const py = (e.clientY - rect.top) * offsetHeight / rect.height;
+    rawX.set(Math.max(160, Math.min(offsetWidth - 160, px + 180)));
+    rawY.set(Math.max(160, Math.min(offsetHeight - 160, py)));
   };
 
   return (
@@ -80,15 +83,15 @@ export default function AwsApp() {
       style={{
         position: "relative",
         width: "100%",
-        height: "100%",
-        overflow: "hidden",
+        minHeight: "100%",
+        overflow: "clip",
         backgroundColor: "#0a0a0a",
         display: "flex",
         flexDirection: "column",
         justifyContent: "center",
         alignItems: "flex-start",
-        gap: "24px",
-        padding: "50px",
+        gap: "16px",
+        padding: "clamp(18px, 4cqw, 40px)",
         boxSizing: "border-box",
         fontFamily: '"Segoe UI", Tahoma, Geneva, Verdana, sans-serif',
       }}
@@ -169,7 +172,7 @@ export default function AwsApp() {
           display: "flex",
           flexDirection: "column",
           alignItems: "flex-start",
-          gap: "25px",
+          gap: "clamp(12px, 2cqw, 20px)",
           width: "100%"
         }}
       >
@@ -204,13 +207,13 @@ export default function AwsApp() {
                   animate={{ y: isHovered ? "-100%" : "0%" }}
                   transition={{ type: "spring", stiffness: 400, damping: 40 }}
                 >
-                  <span style={{ fontSize: "2rem", fontWeight: 700, color, transition: "color 0.2s ease", display: "block", letterSpacing: "-0.03em" }}>
+                  <span style={{ fontSize: "clamp(19px, 3.2cqw, 32px)", fontWeight: 700, color, transition: "color 0.2s ease", display: "block", letterSpacing: "-0.03em" }}>
                     {item.text}
                   </span>
                   <span
                     aria-hidden
                     style={{
-                      fontSize: "2rem",
+                      fontSize: "clamp(19px, 3.2cqw, 32px)",
                       fontWeight: 700,
                       color,
                       position: "absolute",

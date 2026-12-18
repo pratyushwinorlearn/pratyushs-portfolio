@@ -415,10 +415,13 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
   return (
     <div style={styles.backdrop} onPointerDown={stopGlobalEvents}>
       <div
-        className="os-container"
+        className="os-container" data-fullscreen={!!active?.isMaximized}
         style={{ ...styles.osWrapper, background: wallpaper, backgroundSize: 'cover', backgroundPosition: 'center' }}
         onClick={stopGlobalEvents}
-        onKeyDown={stopGlobalEvents}
+        onKeyDown={e => {
+          stopGlobalEvents(e)
+          if (e.key === 'Escape' && active?.isMaximized) toggleMaximize(active.id)
+        }}
         onKeyUp={stopGlobalEvents}
       >
             <header className="os-menu">
@@ -480,7 +483,7 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
                     transform: win.isMaximized ? 'none' : 'translate(' + win.x + 'px,' + win.y + 'px)',
                     zIndex: win.zIndex,
                     display: win.isMinimized ? 'none' : 'flex', flexDirection: 'column', 
-                    backgroundColor: '#1a1a1a', border: '1px solid #444', borderRadius: win.isMaximized ? '0px' : '8px', 
+                    backgroundColor: '#1a1a1a', border: win.isMaximized ? 'none' : '1px solid #444', borderRadius: win.isMaximized ? '0px' : '8px',
                     overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,0.7)' 
                   }}
                   onPointerDownCapture={e => beginDrag(e, win)} onFocusCapture={() => focusWindow(win.id)}
