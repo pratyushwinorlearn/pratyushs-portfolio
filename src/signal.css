@@ -39,3 +39,50 @@ html,body,#root { margin:0; height:100%; background:black; overflow:clip }
   from { transform:scale(1.04) translate(-1%,-1.5%) }
   to { transform:scale(1.04) translate(1%,1.5%) }
 }
+
+.portfolio-viewport {
+  position:relative;
+  width:100%;
+  height:100%;
+  height:100dvh;
+  overflow:clip;
+}
+
+.mobile-fullscreen {
+  position:absolute;
+  top:max(8px, env(safe-area-inset-top));
+  left:max(8px, env(safe-area-inset-left));
+  z-index:2147483647;
+  color:#fff;
+  font:14px/1.35 system-ui, sans-serif;
+}
+.mobile-fullscreen button, .mobile-fullscreen p {
+  background:#0a0f14f0;
+  color:inherit;
+  border:1px solid #00ffcc66;
+  border-radius:6px;
+  padding:8px 12px;
+}
+.mobile-fullscreen button { font:inherit; min-height:44px; cursor:pointer; touch-action:manipulation }
+.mobile-fullscreen p { max-width:min(270px, 75vw); margin:6px 0 0 }
+
+.mobile-gamepad {
+  --control-bottom:max(12px, calc(env(safe-area-inset-bottom) + 8px));
+  --control-right:max(12px, calc(env(safe-area-inset-right) + 8px));
+  --control-gap:clamp(6px, 3vh, 15px);
+  --control-gap:clamp(6px, 3dvh, 15px);
+}
+.mobile-controls, .mobile-context {
+  position:absolute;
+  display:flex;
+  gap:var(--control-gap);
+  pointer-events:auto;
+}
+.mobile-controls { bottom:var(--control-bottom); right:var(--control-right); align-items:flex-end }
+.mobile-control-column { display:flex; flex-direction:column; align-items:center; gap:var(--control-gap) }
+.mobile-context { bottom:calc(var(--control-bottom) + 100px); right:calc(var(--control-right) + 160px) }
+
+@media (max-height:270px) {
+  .mobile-control-column { flex-direction:row; align-items:flex-end }
+  .mobile-context { bottom:calc(var(--control-bottom) + 80px); right:var(--control-right) }
+}

@@ -116,7 +116,7 @@ export default function MobileGamepad({ playerState }) {
   }
 
   return (
-    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1000, overflow: 'hidden', touchAction: 'none' }}>
+    <div className="mobile-gamepad" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1000, overflow: 'hidden', touchAction: 'none' }}>
       
       {/* 🚀 INVISIBLE SPLIT-SCREEN ZONES */}
       <div 
@@ -152,9 +152,9 @@ export default function MobileGamepad({ playerState }) {
       </div>
 
       {/* 🚀 PERMANENT CORE ACTION BUTTONS */}
-      <div style={{ position: 'absolute', bottom: '30px', right: '30px', display: 'flex', gap: '15px', alignItems: 'flex-end', pointerEvents: 'auto' }}>
+      <div className="mobile-controls">
         
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', alignItems: 'center' }}>
+        <div className="mobile-control-column">
           <button 
             style={{ ...cyberBtnStyle, width: '45px', height: '45px', fontSize: '0.8rem', color: '#fff', borderColor: 'rgba(255,255,255,0.4)' }} 
             onTouchStart={(e) => { e.target.style.backgroundColor = 'rgba(255,255,255,0.2)'; fireButton(e, 'v', true) }}
@@ -168,7 +168,7 @@ export default function MobileGamepad({ playerState }) {
           >CRCH</button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', alignItems: 'center' }}>
+        <div className="mobile-control-column">
           <button 
             style={{ ...cyberBtnStyle, width: '65px', height: '65px', fontSize: '1.4rem', boxShadow: '0 0 15px rgba(0,255,204,0.1)' }} 
             onTouchStart={(e) => { e.target.style.backgroundColor = 'rgba(0,255,204,0.2)'; fireButton(e, 'e', true) }}
@@ -184,7 +184,7 @@ export default function MobileGamepad({ playerState }) {
       </div>
 
       {/* 🚀 DYNAMIC CONTEXTUAL BUTTONS */}
-      <div style={{ position: 'absolute', bottom: '130px', right: '190px', display: 'flex', gap: '15px', pointerEvents: 'auto' }}>
+      <div className="mobile-context">
         <button 
           id="mobile-btn-drop" 
           style={{ ...cyberBtnStyle, width: '60px', height: '60px', fontSize: '0.8rem', color: '#ffb703', borderColor: '#ffb703', display: 'none' }} 

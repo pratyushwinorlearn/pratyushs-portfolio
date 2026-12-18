@@ -15,6 +15,7 @@ import InteractiveSofa from './components/InteractiveSofa'
 import UserCursor from './components/UserCursor.jsx' 
 import InteractiveCrowbar from './components/InteractiveCrowbar.jsx'
 import MobileGamepad from './components/MobileGamepad.jsx'
+import MobileFullscreen from './components/MobileFullscreen.jsx'
 
 import { advance, fail, ready } from './boot'
 
@@ -473,7 +474,7 @@ export default function App() {
 
   const rotate = isTouchDevice && isPortrait && hasLoaded
   const orientationHint = rotate && (
-      <div style={{ position: 'absolute', inset: 0, zIndex: 2147483647, boxSizing: 'border-box', width: '100vw', height: '100vh', backgroundColor: '#050403', color: '#00ffcc', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: '"Sarpanch", monospace', textAlign: 'center', padding: '20px', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', inset: 0, zIndex: 2147483647, boxSizing: 'border-box', width: '100%', height: '100%', backgroundColor: '#050403', color: '#00ffcc', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: '"Sarpanch", monospace', textAlign: 'center', padding: '20px', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', background: 'linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%)', backgroundSize: '100% 4px', pointerEvents: 'none' }} />
         
         <div style={{ zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -511,12 +512,13 @@ export default function App() {
   }
 
   return (
-    <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
+    <div className="portfolio-viewport">
       
       {photo && <photo.Panel session={photo.session} gallery={gallery.current} exit={exitPhoto}/>}
       {photoError && <div role="alert" style={{position:'absolute', zIndex:2000, color:'white'}}>Photo Mode unavailable. Press P to retry.</div>}
       <div hidden={!!photo}>
       {orientationHint}
+      {isTouchDevice && hasLoaded && <MobileFullscreen />}
       {!hasLoaded && <LoadingProgress />}
 
       {isTouchDevice && !isPortrait && hasLoaded && !isUIOpen && !isGalleryOpen && (
@@ -524,7 +526,7 @@ export default function App() {
       )}
       
       {isGalleryOpen && (!isLocked || isTouchDevice) && (
-        <div style={{ position: 'absolute', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(5, 4, 3, 0.97)', zIndex: 99999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(5, 4, 3, 0.97)', zIndex: 99999, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <h2 style={{ color: '#ffb703', fontFamily: '"Sarpanch", monospace', fontSize: '1.8rem', marginTop: '20px', marginBottom: '10px', letterSpacing: '2px', flexShrink: 0 }}>ARCHIVED MEMORIES</h2>
           
           <div style={{ 
@@ -555,7 +557,7 @@ export default function App() {
       )}
 
       {isUIOpen && !isLocked && !isTouchDevice && (
-        <div style={{ position: 'absolute', top: 0, left: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 2147483647 }}>
+        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2147483647 }}>
           <UserCursor name="प्रत्युष" color="#ffffff" size={28} />
         </div>
       )}
@@ -606,7 +608,7 @@ export default function App() {
       )}
 
       {!isTouchDevice && isLocked === false && !isUIOpen && !isGalleryOpen && hasLoaded && (
-        <div style={{ position: 'absolute', top: 0, left: 0, width: '100vw', height: '100vh', backgroundColor: 'rgba(0, 0, 0, 0.85)', zIndex: 90, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: 'monospace', pointerEvents: 'none' }}>
+        <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.85)', zIndex: 90, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff', fontFamily: 'monospace', pointerEvents: 'none' }}>
           <h2 style={{ color: '#00ffcc', letterSpacing: '2px', marginBottom: '40px', fontSize: '2rem' }}>SYSTEM CONTROLS</h2>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px 40px', textTransform: 'uppercase', fontSize: '1.1rem' }}>
             <div style={{ textAlign: 'right', color: '#888' }}>[ W, A, S, D ]</div><div>Move</div>
