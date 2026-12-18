@@ -5,3 +5,5 @@ https://creativecommons.org/licenses/by/4.0/
 
 Adapted for PortfolioOS with revised rig hierarchy, normalized weights,
 new animation, terrain-aware leg placement, optimized textures and a gold visor material.
+Suit insignia adapted to feature the Indian flag and ISRO branding.
+ISRO logo source: https://commons.wikimedia.org/wiki/File:Indian_Space_Research_Organisation_Logo.svg
