@@ -3,7 +3,6 @@ import { useGLTF, useVideoTexture, Html } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three' 
-import { tune } from '../signal'
 import { fail } from '../boot'
 
 const loadDesktop = () => import('./PortfolioOS.jsx')
@@ -18,7 +17,7 @@ class DesktopBoundary extends React.Component {
   }
 }
 
-function Connection({ closeUI, wallpaper, setWallpaper }) {
+function Connection({ closeUI, wallpaper, setWallpaper, video }) {
   const canvas = useRef()
   const [PortfolioOS, setDesktop] = useState(null)
   const [synced, setSynced] = useState(false)
@@ -34,8 +33,25 @@ function Connection({ closeUI, wallpaper, setWallpaper }) {
     return () => { live = false; clearTimeout(timer) }
   }, [])
   React.useEffect(() => {
-    if (canvas.current) return tune(canvas.current, true)
-  }, [synced, error])
+    const target = canvas.current
+    if (synced || error || !target) return
+    const context = target.getContext('2d', { alpha: false })
+    if (!context) return
+    // Reuse the video already decoded for every TV, including its current playback time.
+    const schedule = video.requestVideoFrameCallback
+      ? callback => video.requestVideoFrameCallback(callback)
+      : callback => requestAnimationFrame(callback)
+    const cancel = video.cancelVideoFrameCallback
+      ? id => video.cancelVideoFrameCallback(id)
+      : id => cancelAnimationFrame(id)
+    let frame
+    function draw() {
+      if (video.readyState >= 2) context.drawImage(video, 0, 0, target.width, target.height)
+      frame = schedule(draw)
+    }
+    draw()
+    return () => cancel(frame)
+  }, [video, synced, error])
 
   if (error) return <button onClick={closeUI}>Signal unavailable. Disconnect to retry.</button>
   return <>
@@ -44,7 +60,7 @@ function Connection({ closeUI, wallpaper, setWallpaper }) {
     </DesktopBoundary>}
     {!synced && <div className={PortfolioOS ? 'signal color sync' : 'signal color'}
       onAnimationEnd={() => setSynced(true)}>
-      <canvas ref={canvas} width="320" height="240" />
+      <canvas ref={canvas} width="960" height="540" />
       <span role="status">{PortfolioOS ? 'SIGNAL LOCKED' : 'SIGNAL ACQUISITION'}</span>
     </div>}
   </>
@@ -196,7 +212,7 @@ export default function Room({ photo, playerState, isUIOpen, closeUI, ...props }
             opacity: isUIOpen ? 1 : 0, pointerEvents: isUIOpen ? 'auto' : 'none', 
             backgroundColor: isUIOpen ? '#0a0a0a' : 'transparent', transition: 'opacity 0.3s ease',
           }}>
-            {isUIOpen && <Connection closeUI={closeUI} wallpaper={wallpaper} setWallpaper={setWallpaper} />}
+            {isUIOpen && <Connection closeUI={closeUI} wallpaper={wallpaper} setWallpaper={setWallpaper} video={networkVideo.image} />}
           </div>
         </Html>
       </group>
