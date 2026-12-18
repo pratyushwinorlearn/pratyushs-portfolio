@@ -62,10 +62,18 @@ for (let i = 0; i < points.count; i++) {
 stone.computeVertexNormals()
 
 function groundLighting(shader) {
-  shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>',
-    `#include <lights_fragment_end>
-    reflectedLight.indirectDiffuse *= 0.48;
-    reflectedLight.directDiffuse *= 1.40;`)
+  const sunShadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap'
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <lights_fragment_begin>',
+      'float sunVisibility = 1.0;\n' + THREE.ShaderChunk.lights_fragment_begin
+        .replace(sunShadow, 'sunVisibility = ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap')
+        .replace('vDirectionalShadowCoord[ i ] ) : 1.0;', 'vDirectionalShadowCoord[ i ] ) : 1.0;\n directLight.color *= sunVisibility;'))
+    .replace('#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      // The Moon has almost no scattered sky light in the shadow of the Sun.
+      reflectedLight.indirectDiffuse *= 0.48 * mix(0.10, 1.0, sunVisibility);
+      reflectedLight.indirectSpecular *= mix(0.10, 1.0, sunVisibility);
+      reflectedLight.directDiffuse *= 1.40;`)
 }
 
 export default function LunarSurface() {
