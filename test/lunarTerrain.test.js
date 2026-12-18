@@ -16,6 +16,20 @@ test('the foundation stays flat and the door route crosses a bowl between two ri
   }
 })
 
+test('the crater has both sunlit ground and occluded rim shadows', () => {
+  const {position, terrainSun} = ground.attributes
+  assert.equal(terrainSun.count, position.count)
+  let lit = 0, shaded = 0
+  for (let i = 0; i < position.count; i++) {
+    const sun = terrainSun.getX(i)
+    assert.ok(sun >= 0 && sun <= 1)
+    if (Math.hypot(position.getX(i)-2.4,position.getZ(i)-11.2)>4.55) continue
+    if (sun > .99) lit++
+    if (sun < .05) shaded++
+  }
+  assert.ok(lit > 100 && shaded > 20)
+})
+
 test('every triangle faces up and stays under the controller slope limit', () => {
   const triangle = new Triangle()
   const normal = new Vector3()

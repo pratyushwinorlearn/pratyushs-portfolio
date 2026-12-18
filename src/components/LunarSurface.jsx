@@ -61,13 +61,20 @@ for (let i = 0; i < points.count; i++) {
 }
 stone.computeVertexNormals()
 
-function groundLighting(shader) {
+function lunarLighting(shader, terrain = false) {
+  if (terrain) {
+    shader.vertexShader = 'attribute float terrainSun; varying float vTerrainSun;\n' + shader.vertexShader
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vTerrainSun = terrainSun;')
+    shader.fragmentShader = 'varying float vTerrainSun;\n' + shader.fragmentShader
+  }
   const sunShadow = 'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap'
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <lights_fragment_begin>',
-      'float sunVisibility = 1.0;\n' + THREE.ShaderChunk.lights_fragment_begin
-        .replace(sunShadow, 'sunVisibility = ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap')
-        .replace('vDirectionalShadowCoord[ i ] ) : 1.0;', 'vDirectionalShadowCoord[ i ] ) : 1.0;\n directLight.color *= sunVisibility;'))
+      'float sunVisibility = '+(terrain?'vTerrainSun':'1.0')+';\n' + THREE.ShaderChunk.lights_fragment_begin
+        .replace(sunShadow, 'sunVisibility = min(sunVisibility, ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap')
+        .replace('vDirectionalShadowCoord[ i ] ) : 1.0;\n\t\t#endif',
+          'vDirectionalShadowCoord[ i ] ) : 1.0);\n\t\t#endif\n directLight.color *= sunVisibility;'))
     .replace('#include <lights_fragment_end>',
       `#include <lights_fragment_end>
       // The Moon has almost no scattered sky light in the shadow of the Sun.
@@ -75,6 +82,8 @@ function groundLighting(shader) {
       reflectedLight.indirectSpecular *= mix(0.10, 1.0, sunVisibility);
       reflectedLight.directDiffuse *= 1.40;`)
 }
+const groundLighting = shader => lunarLighting(shader, true)
+const rockLighting = shader => lunarLighting(shader)
 
 export default function LunarSurface() {
   const { rapier } = useRapier()
@@ -87,12 +96,12 @@ export default function LunarSurface() {
   return (
     <RigidBody type="fixed" colliders={false}>
       <TrimeshCollider args={[ground.attributes.position.array, ground.index.array, rapier.TriMeshFlags.FIX_INTERNAL_EDGES]} />
-      <mesh geometry={ground} receiveShadow>
-        <meshStandardMaterial vertexColors color="#808080" map={dust} roughness={1} onBeforeCompile={groundLighting}
+      <mesh geometry={ground} castShadow receiveShadow>
+        <meshStandardMaterial vertexColors color="#808080" map={dust} roughness={1} shadowSide={THREE.FrontSide} onBeforeCompile={groundLighting}
           normalMap={normals} envMapIntensity={.08} />
       </mesh>
-      <instancedMesh ref={instances} args={[stone, undefined, rocks.length]}>
-        <meshStandardMaterial color="#434343" roughness={1} flatShading envMapIntensity={.08} />
+      <instancedMesh ref={instances} args={[stone, undefined, rocks.length]} castShadow receiveShadow>
+        <meshStandardMaterial color="#434343" roughness={1} flatShading envMapIntensity={.08} onBeforeCompile={rockLighting} />
       </instancedMesh>
     </RigidBody>
   )

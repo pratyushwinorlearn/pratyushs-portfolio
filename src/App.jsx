@@ -12,6 +12,7 @@ import Sunlight from './components/Sunlight.jsx'
 import Player from './components/Player.jsx'
 import CameraRig from './components/CameraRig.jsx'
 import { createPlayerState } from './utils/playerState.js'
+import { SUN_DIRECTION as sunlight } from './utils/lunarTerrain.js'
 import InteractiveChair from './components/InteractiveChair'
 import InteractiveSofa from './components/InteractiveSofa'
 import UserCursor from './components/UserCursor.jsx' 
@@ -52,7 +53,6 @@ function setText(node, value) {
   if (node && node.textContent !== value) node.textContent = value
 }
 
-const sunlight = [100, 50, 50]
 const sunOffset = new THREE.Vector3(...sunlight).setLength(620)
 
 function Sun({ playerState }) {

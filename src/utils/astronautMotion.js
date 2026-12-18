@@ -38,7 +38,19 @@ function solve(leg, facing, amount) {
 
 export function createMotion(model, clips) {
   const mixer = new AnimationMixer(model)
-  const actions = clips.map(clip => mixer.clipAction(clip).play().setEffectiveWeight(clip.name === 'Idle' ? 1 : 0))
+  const actions = clips.map(original => {
+    let clip = original
+    if (clip.name === 'Idle') {
+      // The idle clip bobs the head every 2.5 seconds. Keep a neutral neck while the suit breathes.
+      clip = original.clone()
+      for (const track of clip.tracks) {
+        if (track.name !== 'spine006.quaternion') continue
+        for (let i = 4; i < track.values.length; i += 4)
+          track.values.set(track.values.subarray(0, 4), i)
+      }
+    }
+    return mixer.clipAction(clip).play().setEffectiveWeight(clip.name === 'Idle' ? 1 : 0)
+  })
   const head = model.getObjectByName('spine006')
   const legs = ['L','R'].map((side, i) => {
     const hip = model.getObjectByName('thigh' + side)
@@ -53,7 +65,7 @@ export function createMotion(model, clips) {
   const last = new Vector3(), velocity = new Vector3(), facing = new Vector3(), origin = new Vector3()
   const yawQ = new Quaternion(), normal = new Vector3()
   let phase = 0, yaw = 0, stride = 0, air = 0, seated = 0, land = 0, lower = 0
-  let started = false, wasAir = false, time = 0
+  let started = false, wasAir = false, time = 0, headPitch = 0
 
   function update(dt, state, motion, camera) {
     const pos = state.position
@@ -107,8 +119,11 @@ export function createMotion(model, clips) {
       else if (clip.name === 'Strike') action.time = Math.min(motion.attack, clip.duration)
       else action.time = time % clip.duration
     }
+    // Remove last frame's look offset even when the mixer skips an unchanged idle key.
+    head.rotateX(-headPitch)
     mixer.update(0)
-    head.rotateX(clamp(camera.rotation.x, -.65, .65) * .38)
+    headPitch = clamp(camera.rotation.x, -.65, .65) * .38
+    head.rotateX(headPitch)
     started = true
     const ik = (1 - air) * (1 - seated)
     if (ik < .005 || !Number.isFinite(floor)) return

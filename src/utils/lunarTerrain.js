@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { SimplexNoise } from 'three/addons/math/SimplexNoise.js'
 
 const { smoothstep, lerp } = THREE.MathUtils
+export const SUN_DIRECTION = [100, 50, 50]
 
 export function outsideRoom({ x, z }) {
   return z > -1.5 || x > 4.5 || x < -3 || z < -6.5
@@ -46,6 +47,8 @@ function buildTerrain() {
   const { position, uv, normal } = ground.attributes
   const colors = new THREE.BufferAttribute(new Float32Array(position.count * 3), 3)
   ground.setAttribute('color', colors)
+  const sunVisibility = new THREE.BufferAttribute(new Float32Array(position.count), 1)
+  ground.setAttribute('terrainSun', sunVisibility)
 
   for (let i = 0; i < position.count; i++) {
     const x = axis[i % stride], z = axis[Math.floor(i / stride)]
@@ -91,21 +94,26 @@ function buildTerrain() {
   }
   ground.computeVertexNormals()
 
-  // Bake low-angle sunlight and rim occlusion into the soil only.
+  // Preserve terrain shadows outside the moving real-time shadow map.
+  const rise = SUN_DIRECTION[1] / SUN_DIRECTION[0]
+  const azimuth = SUN_DIRECTION[2] / SUN_DIRECTION[0]
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), z = position.getZ(i)
-    const incidence = normal.getX(i) + .5 * normal.getZ(i) + .26 * normal.getY(i)
+    const incidence = normal.getX(i) + azimuth * normal.getZ(i) + rise * normal.getY(i)
     let shade = 0
     for (let step = 1; step <= 28 && i % stride + step < stride; step++) {
       const dx = axis[i % stride + step] - x
-      const row = cell(z + .5 * dx)
+      const rayZ = z + azimuth * dx
+      if (rayZ > axis[stride-1]) break
+      const row = cell(rayZ)
       const next = row * stride + i % stride + step
       const y = lerp(position.getY(next), position.getY(next + stride),
-        Math.min(1, (z + .5 * dx - axis[row]) / (axis[row + 1] - axis[row])))
-      shade = Math.max(shade, (y - position.getY(i)) / dx - .26)
+        Math.min(1, (rayZ - axis[row]) / (axis[row + 1] - axis[row])))
+      shade = Math.max(shade, (y - position.getY(i)) / dx - rise)
     }
+    sunVisibility.setX(i, 1 - smoothstep(shade, .015, .065))
     const dust = 1 + .17 * noise(x, z, 6) + .12 * noise(x, z, 1.4) + .095 * noise(x, z, .47)
-    const light = (.074 + 1.58 * Math.max(0, incidence)) * (1 - .78 * smoothstep(shade, 0, .13))
+    const light = .074 + .8216 * Math.max(0, incidence)
     const value = dust * light
     colors.setXYZ(i, value, value, value)
   }
