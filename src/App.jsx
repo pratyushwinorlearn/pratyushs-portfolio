@@ -379,6 +379,7 @@ export default function App() {
   const [playerState] = useState(createPlayerState)
   const rigidBodyRef = useRef(null)
   const colliderRef = useRef(null)
+  const visorRef = useRef(null)
   
   const [isUIOpen, setIsUIOpen] = useState(false)
   const [isGalleryOpen, setIsGalleryOpen] = useState(false) 
@@ -671,6 +672,7 @@ export default function App() {
       )}
 
       </div>
+      <div ref={visorRef} className="helmet-visor" hidden aria-hidden="true" />
       <Canvas onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', fail, { once: true })} shadows={graphics.shadowSize > 0} dpr={graphics.dpr} camera={{ fov: 75, near: 0.1, far: 2000 }}>
         <color attach="background" args={['#000000']} />
         
@@ -706,7 +708,8 @@ export default function App() {
             <InteractiveCrowbar photo={!!photo} playerState={playerState} />
             
             <Player playerState={playerState} rigidBodyRef={rigidBodyRef} colliderRef={colliderRef} />
-            <CameraRig playerState={playerState} rigidBodyRef={rigidBodyRef} photo={!!photo || !!panel}/>
+            <CameraRig playerState={playerState} rigidBodyRef={rigidBodyRef} photo={!!photo || !!panel}
+              visorRef={visorRef} helmetEnabled={hasLoaded && !photo && !panel && !isUIOpen && !isGalleryOpen && !rotate}/>
             {photo && <photo.Viewfinder session={photo.session} playerState={playerState} body={rigidBodyRef}/>}
           </Physics>
         </Suspense>

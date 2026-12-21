@@ -1,7 +1,6 @@
 import { useEffect, useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { RigidBody, CapsuleCollider, useRapier } from '@react-three/rapier'
-import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import CharacterMesh from './CharacterMesh'
 import { groundHeight, outsideRoom } from '../utils/lunarTerrain.js'
@@ -12,14 +11,10 @@ const JUMP_FORCE = 4.0 // 🚨 FIX: Increased from 2.5 so indoor jump animation 
 const GRAVITY = -15.0 
 const CAPSULE_HALF_HEIGHT = 0.55 
 const CAPSULE_RADIUS = 0.35
-const STAND_EYE_OFFSET = 0.72
-const CROUCH_EYE_OFFSET = 0.37
 
 export default function Player({ playerState, rigidBodyRef, colliderRef }) {
   const { camera } = useThree()
   const { world, isPaused } = useRapier()
-
-  const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
 
   const [forward, right, move] = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], [])
   const controllerRef = useRef(null)
@@ -28,8 +23,6 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
   
   const motion = useRef({ grounded: true, low: false, attack: 0 }).current
 
-  const weaponContainerRef = useRef()
-  const weaponMeshRef = useRef()
   const isAttackingRef = useRef(false)
   const attackTimeRef = useRef(0)
   
@@ -90,10 +83,7 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
   }, [playerState]) 
 
   useFrame((_, delta) => {
-    if (playerState.photo) {
-      weaponContainerRef.current.visible = false
-      return
-    }
+    if (playerState.photo) return
     const rb = rigidBodyRef.current
     const collider = colliderRef.current
     const controller = controllerRef.current
@@ -111,7 +101,6 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
       lastPhysicsPos.current.set(pos.x, pos.y, pos.z)
       
       playerState.position.set(pos.x, pos.y, pos.z)
-      if (weaponContainerRef.current) weaponContainerRef.current.visible = false
       return 
     }
 
@@ -212,55 +201,18 @@ export default function Player({ playerState, rigidBodyRef, colliderRef }) {
     motion.grounded = controller.computedGrounded()
     motion.low = keys.current.shift || playerState.isCrouching
     motion.attack = isAttackingRef.current ? attackTimeRef.current : 0
-
-    if (weaponContainerRef.current && weaponMeshRef.current) {
-      const showWeapon = !!playerState.hasCrowbar && playerState.mode === 'fpp' && !playerState.isSitting
-      weaponContainerRef.current.visible = showWeapon
-
-      if (showWeapon) {
-        const headPos = playerState.position.clone()
-        headPos.y += (keys.current.shift || playerState.isCrouching) ? CROUCH_EYE_OFFSET : STAND_EYE_OFFSET
-        
-        weaponContainerRef.current.position.copy(headPos)
-        weaponContainerRef.current.quaternion.copy(camera.quaternion)
-        
-        weaponContainerRef.current.translateX(0.3)
-        weaponContainerRef.current.translateY(-0.4)
-        weaponContainerRef.current.translateZ(-0.4)
-
-        if (isAttackingRef.current) {
-          const progress = attackTimeRef.current / attackDuration
-          const swing = Math.sin(progress * Math.PI) * 1.5 
-          weaponMeshRef.current.rotation.x = (-Math.PI / 2) - swing 
-        } else {
-          weaponMeshRef.current.rotation.x = -Math.PI / 2 
-        }
-      }
-    }
   })
 
   return (
-    <>
-      <RigidBody
-        ref={rigidBodyRef}
-        type="kinematicPosition"
-        colliders={false}
-        position={[0.6, 2, -4.2]} 
-        enabledRotations={[false, false, false]}
-      >
-        <CapsuleCollider ref={colliderRef} args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]} />
-        <CharacterMesh motion={motion} playerState={playerState} />
-      </RigidBody>
-
-      <group ref={weaponContainerRef} visible={false}>
-        <mesh
-          ref={weaponMeshRef}
-          geometry={nodes.Object_58.geometry}
-          material={materials.Item_Crowbar_IS8_TXT_Office_Props_Mobile_0_Baked}
-          scale={0.012} 
-          rotation={[Math.PI / 1, Math.PI / 2, Math.PI / 3]} 
-        />
-      </group>
-    </>
+    <RigidBody
+      ref={rigidBodyRef}
+      type="kinematicPosition"
+      colliders={false}
+      position={[0.6, 2, -4.2]}
+      enabledRotations={[false, false, false]}
+    >
+      <CapsuleCollider ref={colliderRef} args={[CAPSULE_HALF_HEIGHT, CAPSULE_RADIUS]} />
+      <CharacterMesh motion={motion} playerState={playerState} />
+    </RigidBody>
   )
 }

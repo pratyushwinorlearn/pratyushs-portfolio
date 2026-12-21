@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, createPortal } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { SkeletonUtils } from 'three-stdlib'
-import { ShaderChunk } from 'three'
+import { ShaderChunk, Vector3 } from 'three'
 import { createMotion } from '../utils/astronautMotion.js'
 
 function suitMaterial(original) {
@@ -49,7 +49,7 @@ export default function CharacterMesh({ motion, playerState }) {
         pairs.set(mesh.material,{surface,invisible})
       }
       const pair = pairs.get(mesh.material)
-      meshes.push({mesh,...pair})
+      meshes.push({mesh,...pair,helmet:mesh.name === 'helmet' || mesh.name === 'glass001'})
       mesh.material = pair.surface
       mesh.castShadow = mesh.receiveShadow = true
       mesh.frustumCulled = false
@@ -58,14 +58,16 @@ export default function CharacterMesh({ motion, playerState }) {
   }, [scene])
   useEffect(() => () => materialsToDispose.forEach(material=>material.dispose()),[materialsToDispose])
   const controller = useMemo(() => createMotion(model, animations), [model, animations])
+  const bodyOrigin = useMemo(() => new Vector3(), [])
+  const head = model.getObjectByName('spine006')
   const weapon = useRef()
 
   useFrame(({ camera }, delta) => {
-    const visible = playerState.photo || playerState.mode === 'tpp'
+    const firstPerson = !playerState.photo && playerState.mode === 'fpp'
     model.visible = !playerState.photo?.settings.hide
-    for (const {mesh,surface,invisible} of meshes)
-      mesh.material = visible ? surface : invisible
-    if (weapon.current) weapon.current.visible = !!visible && playerState.hasCrowbar && !playerState.isSitting &&
+    for (const {mesh,surface,invisible,helmet} of meshes)
+      mesh.material = firstPerson && helmet ? invisible : surface
+    if (weapon.current) weapon.current.visible = playerState.hasCrowbar && !playerState.isSitting &&
       (!playerState.photo || playerState.photo.settings.pose === 'Current')
     if (playerState.photo) {
       controller.photoPose(playerState.photo, playerState, delta)
@@ -73,6 +75,11 @@ export default function CharacterMesh({ motion, playerState }) {
     }
     controller.restorePhoto()
     controller.update(Math.max(.001, Math.min(.08, delta)), playerState, motion, camera)
+    if (firstPerson) {
+      head.getWorldPosition(playerState.headOffset)
+      model.parent.getWorldPosition(bodyOrigin)
+      playerState.headOffset.sub(bodyOrigin)
+    }
   })
 
   return (

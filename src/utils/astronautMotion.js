@@ -208,7 +208,7 @@ export function createMotion(model, clips) {
     camera.getWorldDirection(facing)
     const angle = sitting ? (sofa ? 0 : Math.PI / 2) : Math.atan2(facing.x, facing.z)
     const turn = Math.atan2(Math.sin(angle - yaw), Math.cos(angle - yaw))
-    yaw = reset ? angle : yaw + turn * (1 - Math.exp(-dt * (sitting ? 7 : 13)))
+    yaw = reset || (!sitting && state.mode === 'fpp') ? angle : yaw + turn * (1 - Math.exp(-dt * (sitting ? 7 : 13)))
     yawQ.setFromAxisAngle(up, yaw)
     facing.copy(forward).applyQuaternion(yawQ)
     direction.subVectors(pos, last).setY(0)

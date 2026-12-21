@@ -21,7 +21,7 @@ const TPP_MIN_DISTANCE = 0.5
 
 
 
-export default function CameraRig({ photo, playerState, rigidBodyRef }) {
+export default function CameraRig({ photo, playerState, rigidBodyRef, helmetEnabled, visorRef }) {
   const { camera } = useThree()
   const { world, rapier } = useRapier()
   const currentDistance = useRef(TPP_MIN_DISTANCE)
@@ -63,7 +63,10 @@ export default function CameraRig({ photo, playerState, rigidBodyRef }) {
     }
   }, [playerState, photo])
 
-  useFrame((_, delta) => {
+  useFrame(({ gl }, delta) => {
+    const helmet = helmetEnabled && playerState.mode === 'fpp'
+    gl.domElement.classList.toggle('helmet-camera', helmet)
+    if (visorRef.current) visorRef.current.hidden = !helmet
     if (photo) return
     // 🚨 Mobile Touch Look Math with Anti-Crash Fallbacks
     const deltaX = playerState.touchLookDelta?.x || 0
@@ -107,6 +110,19 @@ export default function CameraRig({ photo, playerState, rigidBodyRef }) {
     headPos.y += currentEyeOffset.current
 
     if (playerState.mode === 'fpp') {
+      if (!playerState.isSitting) {
+        // Follow the rig's neck; tilting down moves the eyes forward over the chest.
+        headPos.copy(playerState.position).add(playerState.headOffset)
+        headPos.y += .17
+        forward.set(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y))
+        let reach = .14 + .23 * Math.max(0, -Math.sin(camera.rotation.x))
+        if (rigidBodyRef.current) {
+          const hit = world.castRay(new rapier.Ray(headPos, forward), reach + camera.near, true,
+            rapier.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, rigidBodyRef.current)
+          if (hit) reach = Math.max(0, Math.min(reach, hit.timeOfImpact - camera.near))
+        }
+        headPos.addScaledVector(forward, reach)
+      }
       if (!isNaN(headPos.x) && !isNaN(headPos.y) && !isNaN(headPos.z)) {
         camera.position.copy(headPos)
       }

@@ -66,6 +66,12 @@ test('flight rig follows the capsule and plants both boots across a slope', asyn
   motion.restorePhoto()
   frame()
   assert.ok(head.quaternion.angleTo(neckPose) < .004)
+  state.mode = 'fpp'
+  camera.rotation.set(-1.4, -Math.PI / 3, 0, 'YXZ')
+  frame()
+  const heading = camera.getWorldDirection(new Vector3()).setY(0).normalize()
+  assert.ok(new Vector3(0,0,1).applyQuaternion(scene.quaternion).distanceTo(heading) < .001)
+  state.mode = 'tpp'
   input.grounded = false
   body.position.y += 1
   for (let i = 0; i < 30; i++) frame()

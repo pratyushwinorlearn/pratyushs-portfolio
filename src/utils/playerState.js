@@ -3,6 +3,7 @@ import * as THREE from 'three'
 export function createPlayerState() {
   return {
     position: new THREE.Vector3(0.6, 2, -4.2),
+    headOffset: new THREE.Vector3(0, .57, 0),
     mode: 'tpp',
     
     // 🚨 REQUIRED FOR MOBILE: Prevents the NaN Black Screen crash!

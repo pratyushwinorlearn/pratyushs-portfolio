@@ -48,6 +48,40 @@ html,body,#root { margin:0; height:100%; background:black; overflow:clip }
   overflow:clip;
 }
 
+.portfolio-viewport canvas.helmet-camera { filter:grayscale(1) contrast(1.13) brightness(.96) }
+.portfolio-viewport:has(> .helmet-visor:not([hidden])) :is(#welcome-hint,#warning-message,#interact-prompt,#gallery-prompt,#drop-prompt) { filter:grayscale(1) }
+.helmet-visor {
+  position:absolute; inset:0; z-index:10; pointer-events:none; overflow:hidden;
+  background:
+    radial-gradient(ellipse 65% 69% at 50% 47%,transparent 32%,#0001 49%,#0004 66%,#0009 83%,#000e 100%,#000 120%),
+    linear-gradient(180deg,#0007,transparent 19%,transparent 78%,#0009);
+}
+.helmet-visor::before {
+  content:''; position:absolute; inset:0; opacity:.14;
+  background:
+    repeating-linear-gradient(0deg,#0005 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse 65% 32% at 48% 2%, #d4d4d426,transparent 74%);
+}
+.helmet-visor::after {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse 42% 39% at 12% 2%,#fff1,transparent 72%);
+  opacity:.45;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .portfolio-viewport canvas.helmet-camera { animation:helmet-reception 7s infinite }
+  .helmet-visor::before { animation:helmet-tracking 7s infinite }
+}
+@keyframes helmet-reception {
+  0%, 84%, 93%, 100% { filter:grayscale(1) contrast(1.13) brightness(.96); transform:none }
+  87% { filter:grayscale(1) contrast(1.16) brightness(.91); transform:translateX(1px) scale(1.003) }
+  89% { filter:grayscale(1) contrast(1.09) brightness(.98); transform:translateX(-1px) scale(1.002) }
+}
+@keyframes helmet-tracking {
+  0%, 84%, 93%, 100% { opacity:.14; transform:none }
+  87% { opacity:.32; transform:translateY(2px) }
+  89% { opacity:.19; transform:translateY(-1px) }
+}
+
 .mobile-fullscreen {
   position:absolute;
   top:max(8px, env(safe-area-inset-top));
