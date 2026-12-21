@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, createPortal } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
+import { useRapier } from '@react-three/rapier'
 import { SkeletonUtils } from 'three-stdlib'
 import { ShaderChunk, Vector3 } from 'three'
 import { createMotion } from '../utils/astronautMotion.js'
@@ -34,6 +35,7 @@ function suitMaterial(original) {
 }
 
 export default function CharacterMesh({ motion, playerState }) {
+  const {isPaused} = useRapier()
   const { scene, animations } = useGLTF('/astronaut.glb')
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
   const {model, meshes, materialsToDispose} = useMemo(() => {
@@ -61,6 +63,7 @@ export default function CharacterMesh({ motion, playerState }) {
   const bodyOrigin = useMemo(() => new Vector3(), [])
   const head = model.getObjectByName('spine006')
   const weapon = useRef()
+  const emit = useMemo(() => contact => playerState.contacts.push(contact), [playerState])
 
   useFrame(({ camera }, delta) => {
     const firstPerson = !playerState.photo && playerState.mode === 'fpp'
@@ -74,7 +77,7 @@ export default function CharacterMesh({ motion, playerState }) {
       return
     }
     controller.restorePhoto()
-    controller.update(Math.max(.001, Math.min(.08, delta)), playerState, motion, camera)
+    controller.update(Math.max(.001, Math.min(.08, delta)), playerState, motion, camera, isPaused ? null : emit)
     if (firstPerson) {
       head.getWorldPosition(playerState.headOffset)
       model.parent.getWorldPosition(bodyOrigin)

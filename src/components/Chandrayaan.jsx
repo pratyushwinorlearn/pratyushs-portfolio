@@ -259,9 +259,10 @@ const suspension = assembly(({rod}) => {
   }
 })
 
-function Pragyan() {
+function Pragyan({playerState}) {
   const base = useRef(), chassis = useRef(), wheelRefs = useRef([])
   const distance = useRef(.65)
+  const nextTrack = useRef(0)
   const {isPaused} = useRapier()
   const start = pragyanRoute.getPointAt(distance.current/routeLength)
   const scratch = useRef(null)
@@ -290,6 +291,17 @@ function Pragyan() {
     })
     chassis.current.position.y=sum/6
     chassis.current.rotation.set(-Math.atan2(along/2,.688),0,Math.atan2(across/3,.53))
+    if(!isPaused) while(nextTrack.current<=distance.current) {
+      const d=nextTrack.current%routeLength
+      pragyanRoute.getPointAt(d/routeLength,p)
+      pragyanRoute.getPointAt((d+routeLength-.06)%routeLength/routeLength,before)
+      pragyanRoute.getPointAt((d+.06)%routeLength/routeLength,after)
+      const heading=Math.atan2(after.x-before.x,after.z-before.z)
+      for(const x of [-.265,.265]) playerState.contacts.push({kind:'rover',
+        x:p.x+Math.cos(heading)*x-Math.sin(heading)*.344,
+        z:p.z-Math.sin(heading)*x-Math.cos(heading)*.344,heading})
+      nextTrack.current+=.075
+    }
   })
 
   return <group ref={base} name="Pragyan" position={[start.x,0,start.z]}>
@@ -303,7 +315,7 @@ function Pragyan() {
   </group>
 }
 
-export default function Chandrayaan() {
+export default function Chandrayaan({playerState}) {
   return <>
     <group name="Vikram" position={[site.x,floor,site.z]} rotation-y={site.yaw}>
       <Parts model={lander}/>
@@ -311,6 +323,6 @@ export default function Chandrayaan() {
         <CuboidCollider position={[0,1.38,0]} args={[.96,.58,.85]}/>
       </RigidBody>
     </group>
-    <Pragyan/>
+    <Pragyan playerState={playerState}/>
   </>
 }

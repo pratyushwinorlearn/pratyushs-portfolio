@@ -36,6 +36,21 @@ test('flight rig follows the capsule and plants both boots across a slope', asyn
     assert.ok(clip.validate())
     for (const track of clip.tracks) assert.ok(scene.getObjectByName(track.name.split('.')[0]))
   }
+  const contacts=[]
+  const contactFrame=()=>motion.update(1/60,state,input,camera,event=>contacts.push(event))
+  camera.rotation.y=Math.PI
+  for(let i=0;i<150;i++) {
+    body.position.z+=1.6/60
+    body.position.y=groundHeight(body.position.x,body.position.z)+.98
+    contactFrame()
+  }
+  assert.ok(contacts.length>=3 && contacts.length<=12)
+  assert.ok(contacts.some(event=>event.side===1) && contacts.some(event=>event.side===-1))
+  assert.ok(contacts.every(event=>event.outside && Number.isFinite(event.heading)))
+  for(let i=0;i<90;i++) contactFrame()
+  const settled=contacts.length
+  for(let i=0;i<120;i++) contactFrame()
+  assert.equal(contacts.length,settled)
   // Keep the neck stable over more than two full idle cycles with a fixed camera.
   const head = scene.getObjectByName('spine006')
   camera.rotation.x = -.65
@@ -76,6 +91,10 @@ test('flight rig follows the capsule and plants both boots across a slope', asyn
   body.position.y += 1
   for (let i = 0; i < 30; i++) frame()
   assert.ok(motion.mixer.existingAction(animations.find(c => c.name === 'Air')).weight > .95)
+  input.grounded = true
+  body.position.y = groundHeight(body.position.x,body.position.z)+.98
+  for (let i = 0; i < 40; i++) contactFrame()
+  assert.equal(contacts.filter(event=>event.landing).length,2)
   state.isSitting = true
   for (let i = 0; i < 70; i++) frame()
   assert.ok(motion.mixer.existingAction(animations.find(c => c.name === 'Desk')).weight > .95)

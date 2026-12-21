@@ -20,6 +20,7 @@ import InteractiveCrowbar from './components/InteractiveCrowbar.jsx'
 import MobileGamepad from './components/MobileGamepad.jsx'
 import MobileFullscreen from './components/MobileFullscreen.jsx'
 import { resolveGraphics, savedGraphics } from './utils/graphics.js'
+import { useSuitAudio } from './utils/suitAudio.js'
 import './components/quick-access.css'
 
 import { advance, fail, ready } from './boot'
@@ -511,6 +512,8 @@ export default function App() {
   }, [isUIOpen, hasLoaded, panel])
 
   const rotate = isTouchDevice && isPortrait && hasLoaded
+  const {audio,enabled:audioEnabled,toggle:toggleAudio}=useSuitAudio(hasLoaded && !photo && !panel && !isUIOpen &&
+    !isGalleryOpen && !rotate && (isTouchDevice || isLocked!==false))
   const orientationHint = rotate && (
       <div style={{ position: 'absolute', inset: 0, zIndex: 2147483647, boxSizing: 'border-box', width: '100%', height: '100%', backgroundColor: '#050403', color: '#00ffcc', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', fontFamily: '"Sarpanch", monospace', textAlign: 'center', padding: '20px', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', background: 'linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%)', backgroundSize: '100% 4px', pointerEvents: 'none' }} />
@@ -564,6 +567,7 @@ export default function App() {
       {hasLoaded && !isUIOpen && !isGalleryOpen && !panel && <div className="scene-shortcuts" onClick={e => e.stopPropagation()}>
         <button onClick={() => openPanel('projects')}>Quick access <kbd>[K]</kbd></button>
         <button onClick={() => openPanel('graphics')}>Graphics <kbd>[O]</kbd></button>
+        <button aria-pressed={audioEnabled} onClick={toggleAudio}>Audio {audioEnabled?'on':'off'} <kbd>[M]</kbd></button>
       </div>}
 
       {isTouchDevice && !isPortrait && hasLoaded && !isUIOpen && !isGalleryOpen && !panel && (
@@ -695,8 +699,8 @@ export default function App() {
           <Physics gravity={[0, -9.81, 0]} paused={!!photo || !!panel || rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
             
             {!hasLoaded && <FirstFrame start={() => setHasLoaded(true)} />}
-            <LunarSurface />
-            <Chandrayaan />
+            <LunarSurface playerState={playerState} audio={audio} />
+            <Chandrayaan playerState={playerState} />
             <RoomWall />
             
             <RespawnTrigger rigidBodyRef={rigidBodyRef} playerState={playerState} />

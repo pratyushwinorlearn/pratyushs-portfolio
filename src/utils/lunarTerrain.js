@@ -141,15 +141,28 @@ function buildTerrain() {
 export const { ground, rocks } = buildTerrain()
 
 // Match PlaneGeometry's diagonal exactly, including on the coarser outer cells.
-export function groundHeight(x, z) {
+function terrainSample(x, z, attribute, component) {
   if (Math.abs(x) > 500 || Math.abs(z) > 500) return -Infinity
   const col = cell(x), row = cell(z)
   const u = (x - axis[col]) / (axis[col + 1] - axis[col])
   const v = (z - axis[row]) / (axis[row + 1] - axis[row])
   const i = row * stride + col
-  const p = ground.attributes.position
-  const b = p.getY(i + stride), d = p.getY(i + 1)
+  const p = attribute.array, size = attribute.itemSize
+  const n = i * size + component, rowSize = stride * size
+  const b = p[n + rowSize], d = p[n + size]
   return u + v <= 1
-    ? p.getY(i) * (1 - u - v) + b * v + d * u
-    : p.getY(i + stride + 1) * (u + v - 1) + b * (1 - u) + d * (1 - v)
+    ? p[n] * (1 - u - v) + b * v + d * u
+    : p[n + rowSize + size] * (u + v - 1) + b * (1 - u) + d * (1 - v)
+}
+
+export function groundHeight(x, z) {
+  return terrainSample(x,z,ground.attributes.position,1)
+}
+
+export function groundShade(x,z) {
+  return terrainSample(x,z,ground.attributes.color,0)
+}
+
+export function groundSun(x,z) {
+  return terrainSample(x,z,ground.attributes.terrainSun,0)
 }

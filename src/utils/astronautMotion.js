@@ -56,16 +56,18 @@ export function createMotion(model, clips) {
     const hip = model.getObjectByName('thigh' + side)
     const shin = model.getObjectByName('shin' + side)
     const foot = model.getObjectByName('foot' + side)
-    return { hip, shin, foot, sign: i ? -1 : 1, target: new Vector3(), lock: new Vector3(),
+    return { hip, shin, foot, heel: model.getObjectByName('heel02'+side), toe: model.getObjectByName('toe'+side),
+      sign: i ? -1 : 1, target: new Vector3(), lock: new Vector3(),
       upper: hip.getWorldPosition(a).distanceTo(shin.getWorldPosition(b)),
       lower: shin.getWorldPosition(a).distanceTo(foot.getWorldPosition(b)),
       bind: foot.getWorldQuaternion(new Quaternion()), orientation: new Quaternion(),
-      hipPose: new Quaternion(), shinPose: new Quaternion(), planted: false }
+      hipPose: new Quaternion(), shinPose: new Quaternion(), planted: false, contact: null }
   })
   const last = new Vector3(), velocity = new Vector3(), facing = new Vector3(), origin = new Vector3()
   const yawQ = new Quaternion(), normal = new Vector3()
   let phase = 0, yaw = 0, stride = 0, air = 0, seated = 0, land = 0, lower = 0
   let started = false, wasAir = false, time = 0, headPitch = 0
+  let landingContact = false
 
   const bones = [model]
   model.traverse(node => { if (node.isBone) bones.push(node) })
@@ -192,7 +194,7 @@ export function createMotion(model, clips) {
     }
   }
 
-  function update(dt, state, motion, camera) {
+  function update(dt, state, motion, camera, emit) {
     const pos = state.position
     const sitting = state.isSitting
     const sofa = sitting && state.sitType === 'sofa'
@@ -200,7 +202,11 @@ export function createMotion(model, clips) {
     const floor = outside ? groundHeight(pos.x, pos.z) : .055
     const reset = !started || last.distanceToSquared(pos) > 6
     const jumping = !sitting && !motion.grounded && pos.y - floor > .96
-    if (wasAir && !jumping) land = .085
+    if (wasAir && !jumping) {
+      land = .085
+      landingContact = !reset && !sitting
+    }
+    if (reset || sitting || jumping) landingContact = false
     wasAir = jumping
     land = damp(land, 0, 9, dt)
     air = damp(air, +jumping, 20, dt)
@@ -251,10 +257,12 @@ export function createMotion(model, clips) {
     head.rotateX(headPitch)
     started = true
     const ik = (1 - air) * (1 - seated)
+    if (jumping || sitting || reset) for (const leg of legs) leg.planted = false
     if (ik < .005 || !Number.isFinite(floor)) return
 
     let sink = 0
     for (const leg of legs) {
+      leg.justPlanted = false
       const t = (phase + (leg.sign < 0 ? .5 : 0)) % 1
       const swing = smoothstep(t, .5, 1)
       const lift = Math.sin(Math.PI * swing) * stride
@@ -262,6 +270,7 @@ export function createMotion(model, clips) {
       const target = leg.target.set(leg.sign * .15, 0, .025).applyQuaternion(yawQ).add(pos)
       if (speed > .04) target.addScaledVector(direction.copy(velocity).normalize(), travel)
       if (t < .5 && stride > .25 && ik > .9 && !reset) {
+        leg.justPlanted = !leg.planted && !jumping && !sitting && speed + turning > .12
         if (!leg.planted || Math.hypot(target.x - leg.lock.x, target.z - leg.lock.z) > .15) leg.lock.copy(target)
         target.copy(leg.lock)
         leg.planted = true
@@ -282,7 +291,23 @@ export function createMotion(model, clips) {
     }
     lower = damp(lower, Math.min(sink, .225), 26, dt)
     model.position.y -= (lower + land) * ik
-    for (const leg of legs) solve(leg, facing, ik)
+    const landed = landingContact && ik > .8 && pos.y - floor < 1.08
+    for (const leg of legs) {
+      solve(leg, facing, ik)
+      if (!emit || (!leg.justPlanted && !landed)) continue
+      leg.heel.getWorldPosition(point)
+      leg.toe.getWorldPosition(offset)
+      const heading = Math.atan2(offset.x - point.x, offset.z - point.z)
+      point.add(offset).multiplyScalar(.5)
+      const x = point.x, z = point.z
+      if (!landed && leg.contact && Math.hypot(x-leg.contact.x,z-leg.contact.z) < .13 &&
+          Math.cos(heading-leg.contact.heading) > .94) continue
+      const contact = {kind:'boot',x,z,heading,side:leg.sign,outside:outside && outsideRoom(point),landing:landed,
+        strength:landed ? 1 : Math.min(.88,.4+speed*.28),vx:velocity.x,vz:velocity.z}
+      leg.contact = contact
+      emit(contact)
+    }
+    if (landed) landingContact = false
   }
   return { update, mixer, photoPose, restorePhoto }
 }

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { RigidBody, TrimeshCollider, useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
 import { ground, rocks, seededRandom } from '../utils/lunarTerrain.js'
+import LunarEffects from './LunarEffects.jsx'
 
 // Periodic grain and embedded pebbles, with normals from the same relief.
 function regolith() {
@@ -85,7 +86,7 @@ function lunarLighting(shader, terrain = false) {
 const groundLighting = shader => lunarLighting(shader, true)
 const rockLighting = shader => lunarLighting(shader)
 
-export default function LunarSurface() {
+export default function LunarSurface({playerState,audio}) {
   const { rapier } = useRapier()
   const instances = useRef()
   useLayoutEffect(() => {
@@ -93,7 +94,7 @@ export default function LunarSurface() {
     instances.current.instanceMatrix.needsUpdate = true
   }, [])
 
-  return (
+  return <>
     <RigidBody type="fixed" colliders={false}>
       <TrimeshCollider args={[ground.attributes.position.array, ground.index.array, rapier.TriMeshFlags.FIX_INTERNAL_EDGES]} />
       <mesh geometry={ground} castShadow receiveShadow>
@@ -104,5 +105,6 @@ export default function LunarSurface() {
         <meshStandardMaterial color="#434343" roughness={1} flatShading envMapIntensity={.08} onBeforeCompile={rockLighting} />
       </instancedMesh>
     </RigidBody>
-  )
+    <LunarEffects playerState={playerState} audio={audio} groundLighting={groundLighting}/>
+  </>
 }
