@@ -140,6 +140,36 @@ function buildTerrain() {
 
 export const { ground, rocks } = buildTerrain()
 
+export function terrainRenderTiles() {
+  const cuts = [0, .2, .4, .5, .6, .8, 1].map(fraction => Math.round(fraction * (stride - 1)))
+  const tiles = []
+  const { position } = ground.attributes
+  const point = new THREE.Vector3()
+  const source = ground.index.array
+
+  // Keep the collision grid intact and let each camera cull the same triangles in smaller regions.
+  for (let row = 0; row < cuts.length - 1; row++) for (let col = 0; col < cuts.length - 1; col++) {
+    const x0 = cuts[col], x1 = cuts[col + 1], z0 = cuts[row], z1 = cuts[row + 1]
+    const rowLength = (x1 - x0) * 6
+    const indices = new Uint32Array((z1 - z0) * rowLength)
+    const bounds = new THREE.Box3()
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) bounds.expandByPoint(point.fromBufferAttribute(position, z * stride + x))
+      if (z < z1) {
+        const start = (z * (stride - 1) + x0) * 6
+        indices.set(source.subarray(start, start + rowLength), (z - z0) * rowLength)
+      }
+    }
+    const tile = new THREE.BufferGeometry()
+    for (const [name, attribute] of Object.entries(ground.attributes)) tile.setAttribute(name, attribute)
+    tile.setIndex(new THREE.BufferAttribute(indices, 1))
+    tile.boundingBox = bounds
+    tile.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere())
+    tiles.push(tile)
+  }
+  return tiles
+}
+
 // Match PlaneGeometry's diagonal exactly, including on the coarser outer cells.
 function terrainSample(x, z, attribute, component) {
   if (Math.abs(x) > 500 || Math.abs(z) > 500) return -Infinity

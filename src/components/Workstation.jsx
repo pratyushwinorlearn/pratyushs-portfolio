@@ -325,7 +325,7 @@ function wallpaperDisplay() {
   })
 }
 
-export default function Workstation({connected, onPower, wallpaper}) {
+export default function Workstation({connected, onPower, wallpaper, lamp}) {
   const display=useMemo(wallpaperDisplay,[])
   const lampTarget=useMemo(()=>new THREE.Object3D(),[])
   const screenTarget=useMemo(()=>new THREE.Object3D(),[])
@@ -373,8 +373,8 @@ export default function Workstation({connected, onPower, wallpaper}) {
       <boxGeometry args={[.013,.009,.006]}/>
     </mesh>
     <primitive object={lampTarget} position={[-.22,.88,.3]}/>
-    <spotLight position={[-.78,1.35,.09]} target={lampTarget} color="#ffdaa7" intensity={7.4} distance={2.7}
-      angle={.85} penumbra={.85} castShadow shadow-mapSize={[1024,1024]} shadow-bias={-.00018} shadow-normalBias={.004} shadow-radius={3}/>
+    <spotLight ref={lamp} name="Desk lamp" position={[-.78,1.35,.09]} target={lampTarget} color="#ffdaa7" intensity={7.4} distance={2.7}
+      angle={.85} penumbra={.85} castShadow shadow-autoUpdate={false} shadow-mapSize={[1024,1024]} shadow-bias={-.00018} shadow-normalBias={.004} shadow-radius={3}/>
     <pointLight position={[.15,1.8,.52]} intensity={.62} color="#ffe7c7" distance={2}/>
 
     <primitive object={screenTarget} position={[SCREEN.x,1.04,.85]}/>

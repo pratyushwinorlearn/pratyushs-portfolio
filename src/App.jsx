@@ -666,7 +666,7 @@ export default function App() {
 
       </div>
       <div ref={visorRef} className="helmet-visor" hidden aria-hidden="true" />
-      <Canvas onCreated={({ gl }) => {gameCanvas.current=gl.domElement;gl.domElement.addEventListener('webglcontextlost', fail, { once: true })}} shadows={graphics.shadowSize > 0} dpr={graphics.dpr} camera={{ fov: 75, near: 0.1, far: 2000 }}>
+      <Canvas onCreated={({ gl }) => {gameCanvas.current=gl.domElement;gl.domElement.addEventListener('webglcontextlost', fail, { once: true })}} shadows={graphics.shadowSize > 0 ? 'percentage' : false} dpr={graphics.dpr} camera={{ fov: 75, near: 0.1, far: 2000 }}>
         <color attach="background" args={['#000000']} />
         
         <Suspense fallback={null}>
@@ -693,7 +693,7 @@ export default function App() {
             
             <RespawnTrigger rigidBodyRef={rigidBodyRef} playerState={playerState} />
             <CreditsWhiteboard />
-            <Room photo={!!photo} playerState={playerState} rigidBodyRef={rigidBodyRef}
+            <Room photo={!!photo} playerState={playerState} rigidBodyRef={rigidBodyRef} isTouchDevice={isTouchDevice}
               playing={hasLoaded && !photo && !panel && !rotate && !isGalleryOpen && (isTouchDevice || isLocked!==false)}
               isUIOpen={isUIOpen} closeUI={closeTerminal} gallery={gallery.current}/>
             <InteractiveSofa photo={!!photo} playerState={playerState} rigidBodyRef={rigidBodyRef} />

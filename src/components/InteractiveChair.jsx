@@ -7,7 +7,7 @@ import Workstation from './Workstation.jsx'
 const chairX = 2.7
 const chairZ = -4.1
 
-export default function InteractiveChair({ active, connected, playerState, rigidBodyRef, wallpaper }) {
+export default function InteractiveChair({ active, connected, playerState, rigidBodyRef, wallpaper, lamp }) {
   const [isNear, setIsNear] = useState(false)
   const [isSitting, setIsSitting] = useState(false)
   
@@ -74,7 +74,7 @@ export default function InteractiveChair({ active, connected, playerState, rigid
 
   return (
     <>
-    <Workstation connected={connected} wallpaper={wallpaper} onPower={active && isNear ? powerOn : undefined} />
+    <Workstation connected={connected} wallpaper={wallpaper} lamp={lamp} onPower={active && isNear ? powerOn : undefined} />
     <group position={[chairX, 0, chairZ]}>
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider 

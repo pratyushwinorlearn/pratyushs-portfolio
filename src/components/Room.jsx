@@ -62,7 +62,7 @@ const hingePosition = new THREE.Vector3(1.24, 0, -2.518)
 // The three bulbs share the model's Object_46 emissive mesh.
 const ceilingBulbs = [-1.48, .10, 2.2]
 
-export default function Room({ photo, playerState, rigidBodyRef, playing, isUIOpen, closeUI, gallery, ...props }) {
+export default function Room({ photo, playerState, rigidBodyRef, playing, isUIOpen, closeUI, gallery, isTouchDevice, ...props }) {
   const { nodes, materials } = useGLTF('/control_room_by_amogusstrikesback2/scene.gltf')
   const { width, height } = useThree(state => state.size)
   const signalCanvas = React.useMemo(() => {
@@ -76,6 +76,10 @@ export default function Room({ photo, playerState, rigidBodyRef, playing, isUIOp
 
   const doorRigidBodyRef = useRef(null)
   const doorAngle = useRef(0)
+  const roomLights = useRef([])
+  const nearLight = useRef([])
+  const shadowFrame = useRef(0)
+  const lamp = useRef(null)
 
   const [wallpaper, setWallpaper] = useState(defaultWallpaper.value)
   const [isNear, setIsNear] = useState(false)
@@ -91,7 +95,27 @@ export default function Room({ photo, playerState, rigidBodyRef, playing, isUIOp
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  useFrame(() => {
+  useFrame(({gl}) => {
+    const targetAngle = isDoorOpen ? -Math.PI / 2 : 0
+    if (gl.shadowMap.enabled) {
+      const doorMoving = !photo && Math.abs(doorAngle.current - targetAngle) > .001
+      const frame = shadowFrame.current++
+      const {x, z} = playerState.position
+      for (let i = 0; i <= ceilingBulbs.length; i++) {
+        const light = i === ceilingBulbs.length ? lamp.current : roomLights.current[i]
+        if (!light) continue
+        const world = light.matrixWorld.elements
+        const nearby = Math.hypot(x - world[12], z - world[14]) < light.distance + 1.2
+        const leftLight = nearLight.current[i] && !nearby
+        nearLight.current[i] = nearby
+        // Keep the full maps and alternate their refreshes on touch GPUs.
+        if (frame === 0 || !light.shadow.map || leftLight || ((nearby || doorMoving) && (photo || !isTouchDevice || frame % 2 === i % 2))) {
+          light.shadow.needsUpdate = true
+        }
+      }
+    } else {
+      shadowFrame.current = 0
+    }
     if (photo) return
     const distX = playerState.position.x - doorLocation.x
     const distZ = playerState.position.z - doorLocation.z
@@ -104,8 +128,8 @@ export default function Room({ photo, playerState, rigidBodyRef, playing, isUIOp
     }
 
     if (doorRigidBodyRef.current) {
-      const targetAngle = isDoorOpen ? -Math.PI / 2 : 0
-      doorAngle.current = THREE.MathUtils.lerp(doorAngle.current, targetAngle, 0.1)
+      doorAngle.current = Math.abs(doorAngle.current - targetAngle) < .001 ? targetAngle :
+        THREE.MathUtils.lerp(doorAngle.current, targetAngle, .1)
       rotation.setFromAxisAngle(up, doorAngle.current)
       doorRigidBodyRef.current.setNextKinematicTranslation(hingePosition)
       doorRigidBodyRef.current.setNextKinematicRotation(rotation)
@@ -118,9 +142,9 @@ export default function Room({ photo, playerState, rigidBodyRef, playing, isUIOp
     <>
       {ceilingBulbs.map((x, i) => <React.Fragment key={x}>
         <primitive object={ceilingTargets[i]} position={[x, .06, -3.992]}/>
-        <spotLight name="Ceiling fixture" position={[x, 2.405, -3.992]} target={ceilingTargets[i]} color="#f2ece2"
+        <spotLight ref={light => {roomLights.current[i] = light}} name="Ceiling fixture" position={[x, 2.405, -3.992]} target={ceilingTargets[i]} color="#f2ece2"
           intensity={5.2} distance={4.5} angle={.96} penumbra={.8} castShadow
-          shadow-camera-near={.08} shadow-mapSize={[1024, 1024]} shadow-bias={-.0002} shadow-normalBias={.004} shadow-radius={3}/>
+          shadow-autoUpdate={false} shadow-camera-near={.08} shadow-mapSize={[1024, 1024]} shadow-bias={-.0002} shadow-normalBias={.004} shadow-radius={3}/>
       </React.Fragment>)}
       <RigidBody type="fixed" colliders="trimesh">
         <group {...props} dispose={null}>
@@ -182,7 +206,7 @@ export default function Room({ photo, playerState, rigidBodyRef, playing, isUIOp
         </Html>
       )}
 
-      <InteractiveChair active={playing && !isUIOpen} connected={isUIOpen} playerState={playerState} rigidBodyRef={rigidBodyRef} wallpaper={wallpaper}/>
+      <InteractiveChair active={playing && !isUIOpen} connected={isUIOpen} playerState={playerState} rigidBodyRef={rigidBodyRef} wallpaper={wallpaper} lamp={lamp}/>
       {isUIOpen && <Html position={SCREEN_WORLD} wrapperClass="terminal-overlay" style={{inset:0, display:'grid', placeItems:'center'}}>
         <div id="THE-MISSING-OS" onClick={e => e.stopPropagation()} style={{
           position:'relative', overflow:'clip', width:1000, height:750, borderRadius:30, background:'#0a0a0a',

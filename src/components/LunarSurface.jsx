@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { RigidBody, TrimeshCollider, useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
-import { ground, rocks, seededRandom } from '../utils/lunarTerrain.js'
+import { ground, rocks, seededRandom, terrainRenderTiles } from '../utils/lunarTerrain.js'
 import LunarEffects from './LunarEffects.jsx'
 
 // Periodic grain and embedded pebbles, with normals from the same relief.
@@ -85,6 +85,32 @@ function lunarLighting(shader, terrain = false) {
 }
 const groundLighting = shader => lunarLighting(shader, true)
 const rockLighting = shader => lunarLighting(shader)
+const terrainTiles = terrainRenderTiles()
+const terrainMaterial = new THREE.MeshStandardMaterial({vertexColors:true, color:'#808080', map:dust,
+  roughness:1, shadowSide:THREE.FrontSide, normalMap:normals, envMapIntensity:.08, onBeforeCompile:groundLighting})
+
+const shadowFrustum = new THREE.Frustum()
+const shadowProjection = new THREE.Matrix4()
+const shadowView = new THREE.Matrix4()
+const shadowClip = new THREE.Matrix4()
+let lastShadowCamera
+
+function cullTerrainShadow(renderer, object, camera, shadowCamera, tile) {
+  if (shadowCamera !== lastShadowCamera || !shadowProjection.equals(shadowCamera.projectionMatrix) ||
+      !shadowView.equals(shadowCamera.matrixWorldInverse)) {
+    lastShadowCamera = shadowCamera
+    shadowProjection.copy(shadowCamera.projectionMatrix)
+    shadowView.copy(shadowCamera.matrixWorldInverse)
+    shadowClip.multiplyMatrices(shadowProjection, shadowView)
+    shadowFrustum.setFromProjectionMatrix(shadowClip, shadowCamera.coordinateSystem, shadowCamera.reversedDepth)
+  }
+  // A wide terrain tile can overlap a small light's frustum by sphere but miss it by box.
+  if (!shadowFrustum.intersectsBox(tile.boundingBox)) tile.setDrawRange(0, 0)
+}
+
+function restoreTerrainRange(renderer, object, camera, shadowCamera, tile) {
+  if (tile.drawRange.count === 0) tile.setDrawRange(0, Infinity)
+}
 
 export default function LunarSurface({playerState,audio}) {
   const { rapier } = useRapier()
@@ -97,10 +123,8 @@ export default function LunarSurface({playerState,audio}) {
   return <>
     <RigidBody type="fixed" colliders={false}>
       <TrimeshCollider args={[ground.attributes.position.array, ground.index.array, rapier.TriMeshFlags.FIX_INTERNAL_EDGES]} />
-      <mesh geometry={ground} castShadow receiveShadow>
-        <meshStandardMaterial vertexColors color="#808080" map={dust} roughness={1} shadowSide={THREE.FrontSide} onBeforeCompile={groundLighting}
-          normalMap={normals} envMapIntensity={.08} />
-      </mesh>
+      {terrainTiles.map(tile => <mesh key={tile.id} name="Lunar surface tile" geometry={tile} material={terrainMaterial}
+        castShadow receiveShadow onBeforeShadow={cullTerrainShadow} onAfterShadow={restoreTerrainRange}/>)}
       <instancedMesh ref={instances} args={[stone, undefined, rocks.length]} castShadow receiveShadow>
         <meshStandardMaterial color="#434343" roughness={1} flatShading envMapIntensity={.08} onBeforeCompile={rockLighting} />
       </instancedMesh>

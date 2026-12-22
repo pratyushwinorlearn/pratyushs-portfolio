@@ -79,12 +79,12 @@ flowchart LR
     API --> LLM[Groq or local Ollama]
 ```
 
-- **Rendering** uses Three.js and React Three Fiber. The terrain uses one indexed mesh, instanced rock geometry, shared textures, baked distant crater shading and a moving real-time Sun shadow map.
+- **Rendering** uses Three.js and React Three Fiber. Terrain tiles share the collision grid’s vertices and let the game and shadow cameras cull terrain independently. Rocks are instanced, and baked crater shading supplements the real-time Sun shadow map.
 - **Motion** uses Rapier kinematic character control, distance-driven walk cycles, idle and seated animations, and terrain-aware foot placement.
 - **Applications** load asynchronously. Project images are local WebP assets and demo videos play only when selected.
 - **CRT displays** reuse one animated CanvasTexture across the room's TVs and terminal loading transition.
 - **Photography** reuses the main scene and renderer with a separate camera and temporary render targets. Downloads stay in the browser.
-- **Graphics presets** persist locally and adjust rendering pixel ratio and real-time shadow-map resolution. Auto selects Balanced on touch devices and High on desktop. Low retains baked crater shading while disabling dynamic shadows.
+- **Graphics presets** persist locally and adjust rendering pixel ratio and real-time shadow-map resolution. Auto selects Balanced on touch devices and High on desktop. Low retains baked crater shading while disabling dynamic shadows. Balanced and High reuse room shadow maps out of range and stagger their updates on touch devices.
 
 | Preset | Adaptive pixel ratio range | Dynamic sun shadows |
 | --- | --- | --- |

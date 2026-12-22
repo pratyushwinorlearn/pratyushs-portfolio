@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Triangle, Vector3 } from 'three'
 import RAPIER from '@dimforge/rapier3d-compat'
-import { ground, groundHeight, rocks } from '../src/utils/lunarTerrain.js'
+import { ground, groundHeight, rocks, terrainRenderTiles } from '../src/utils/lunarTerrain.js'
 
 test('the foundation stays flat and the door route crosses a bowl between two rims', () => {
   for (const [x, z] of [[.6, -4.2], [-3, -6.5], [4.5, -1.5], [1.68, -2.52], [1.7, 2.4]]) {
@@ -38,6 +38,19 @@ test('every triangle faces up and stays under the controller slope limit', () =>
     triangle.setFromAttributeAndIndices(ground.attributes.position, indices[i], indices[i + 1], indices[i + 2])
     assert.ok(triangle.getNormal(normal).y > Math.SQRT1_2)
   }
+})
+
+test('render tiles share the collision grid vertices and preserve every triangle', () => {
+  const triangles = new Set()
+  const original = ground.index.array
+  for (let i = 0; i < original.length; i += 3) triangles.add(`${original[i]},${original[i + 1]},${original[i + 2]}`)
+  for (const tile of terrainRenderTiles()) {
+    assert.equal(tile.attributes.position, ground.attributes.position)
+    assert.equal(tile.attributes.normal, ground.attributes.normal)
+    const indices = tile.index.array
+    for (let i = 0; i < indices.length; i += 3) assert.ok(triangles.delete(`${indices[i]},${indices[i + 1]},${indices[i + 2]}`))
+  }
+  assert.equal(triangles.size, 0)
 })
 
 test('terrain samples match Rapier on both triangles and the widening outer grid', async () => {
