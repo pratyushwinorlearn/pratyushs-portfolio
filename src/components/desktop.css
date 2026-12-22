@@ -1,3 +1,7 @@
+@font-face { font-family:"IBM Plex Sans"; src:url('/fonts/ibm-plex-sans-latin.woff2') format('woff2'); font-weight:400 700; font-display:swap }
+@font-face { font-family:"Passero One"; src:url('/fonts/PasseroOne-Regular.ttf') format('truetype'); font-display:swap }
+@font-face { font-family:"Cabin Sketch"; src:url('/fonts/CabinSketch-Regular.ttf') format('truetype'); font-display:swap }
+@font-face { font-family:"Give You Glory"; src:url('/fonts/GiveYouGlory-Regular.ttf') format('truetype'); font-display:swap }
 .os-container *, .os-container { cursor:none !important; }
 .os-container ::-webkit-scrollbar { width:12px; height:12px; cursor:none }
 .os-container ::-webkit-scrollbar-thumb { background:#888; border:3px solid transparent; background-clip:padding-box; border-radius:9px; cursor:none }
@@ -20,7 +24,7 @@
 @media(prefers-reduced-motion:no-preference) {
   .os-container .os-window { animation:open-window .13s ease-out }
 }
-@keyframes open-window { from { opacity:0 } }
+@keyframes open-window { from { opacity:0; translate:0 5px } }
 
 .os-window { position:absolute; left:0; top:0; box-sizing:border-box }
 .os-window [data-edge] { position:absolute; inset:0; touch-action:none }
@@ -35,57 +39,176 @@
   .os-container .window-body { zoom:1.4 }
 }
 
-.os-menu,.dock,.shortcuts button,.os-menu button,.window-title-bar,.lights,.lights button,.tile { display:flex; align-items:center }
-.os-menu { height:42px; padding:0 18px; gap:14px; font-size:16px; background:#101118ed; z-index:2 }
-.os-menu button,.os-menu a,.dock button,.shortcuts button { color:white; background:none; padding:0 }
-.os-menu button { gap:6px; padding:6px; border-radius:6px }
-.os-menu button:hover,.shortcuts button:hover { background:#ffffff20 }
+.os-menu,.dock,.shortcuts button,.os-menu button,.window-title-bar,.lights,.lights button { display:flex; align-items:center }
+.os-menu {
+  height:38px; flex:none; padding:0 12px; gap:12px; color:#f3f2e5; font-size:15px;
+  background:linear-gradient(#385360,#213641 68%,#172e39);
+  border-top:1px solid #98afad; border-bottom:2px solid #14272d; z-index:3;
+}
+.os-brand { display:flex; align-items:center; gap:4px; font:22px/1 Sarpanch,"IBM Plex Sans",sans-serif; white-space:nowrap }
+.os-brand svg { color:#a9c8b4; margin-right:3px }
+.os-brand-keycap { color:#233b42; background:#e0dfc7; border:1px solid #f4f1dc; border-radius:3px; padding:2px 4px 1px; box-shadow:0 2px #8da098; font-size:15px }
+.os-menu button,.os-menu a,.dock button,.shortcuts button { color:inherit; background:none; padding:0 }
+.os-menu button { gap:5px; padding:5px 7px; white-space:nowrap }
+.os-menu button:hover { background:#789ba849 }
 .os-menu a { display:flex }
 .os-menu > div { margin-left:auto }
 .os-menu input { min-width:0; box-sizing:border-box }
-.os-menu strong { max-width:205px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.os-menu .results { color:#e5f0e9 }
 .os-menu .results button { width:100%; border-radius:0 }
-.os-menu .results button:hover { background:#2866bf }
-.shortcuts { position:absolute; top:24px; right:12px; display:grid; gap:12px }
-.shortcuts button { flex-direction:column; width:164px; gap:7px; padding:10px 0; border-radius:10px; text-shadow:0 1px 4px black; font-size:15px; font-weight:600 }
-.tile { width:56px; height:56px; border-radius:14px; justify-content:center; box-shadow:inset 0 1px 1px #ffffff70,0 3px 7px #0004 }
-.dock { align-self:center; position:relative; gap:12px; padding:10px 13px 15px; margin:7px 0 12px; background:#24252cea; border:1px solid #ffffff45; border-radius:24px }
-.dock button { display:block; position:relative }
-.dock button[data-open=true]::after { content:''; position:absolute; width:6px; height:6px; bottom:-11px; left:25px; border-radius:50%; background:#aaa }
-.dock button[aria-pressed=true]::after { background:white }
-.dock > button:first-child,.dock > button:nth-last-child(2) { padding-right:12px; border-right:1px solid #ffffff40 }
-.dock .tooltip { position:absolute; bottom:calc(100% + 19px); left:50%; transform:translateX(-50%); visibility:hidden; background:#25262a; border:1px solid #ffffff38; font-size:16px; padding:6px 11px; white-space:nowrap; border-radius:8px; pointer-events:none }
-.dock button:is(:hover,:focus-visible) .tooltip { visibility:visible }
-.dock button:is(:hover,:focus-visible) .tile { transform:translateY(-6px) scale(1.1) }
-.assistant .tile { background:#32dab5; color:#092e2b }
-.assistant .tooltip, .dock > button:nth-last-child(2) .tooltip { left:auto; right:0; transform:none }
-.assistant .chat { position:absolute; right:0; bottom:calc(100% + 10px) }
-.window-title-bar { position:relative; justify-content:center; gap:7px; height:44px; flex:none; touch-action:none; background:#303034; border-bottom:1px solid #111; font-size:15px }
-.lights { position:absolute; left:12px }
-.lights button { width:28px; height:32px; justify-content:center; background:transparent; position:relative }
-.lights button::before { content:''; width:16px; height:16px; border-radius:50%; background:#ff605c }
-.lights button:nth-child(2)::before { background:#ffbd44 }
-.lights button:nth-child(3)::before { background:#28c840 }
-.lights svg { position:absolute; width:11px; height:11px; opacity:0 }
-.lights:hover svg,.lights button:focus-visible svg { opacity:.8 }
+.os-menu .results button:hover { background:#396f80 }
+
+.shortcuts {
+  position:absolute; top:20px; left:16px; display:grid; grid-template-rows:repeat(5, 91px);
+  grid-auto-flow:column; gap:9px 7px;
+}
+.shortcuts button {
+  flex-direction:column; justify-content:center; width:116px; gap:6px; padding:4px 2px; border:1px solid transparent;
+  text-shadow:0 1px 2px #000,1px 1px 2px #000,-1px 1px 2px #000; font-size:15px; font-weight:600;
+}
+.shortcuts button:hover,.shortcuts button:focus-visible { background:#35739a7a; border-color:#acd9e9 }
+.shortcuts button > span:last-child { max-width:116px; line-height:1.12; text-align:center }
+.pixel-icon { display:block; flex:none; width:48px; height:48px; object-fit:contain; image-rendering:pixelated; filter:drop-shadow(2px 3px 0 #0a18234f) }
+.station-card {
+  position:absolute; top:22%; right:6%; width:392px; box-sizing:border-box; padding:32px 24px 23px;
+  background:repeating-linear-gradient(0deg,transparent 0 3px,#8d704c0b 3px 4px),linear-gradient(133deg,#f4e9cf,#decaa6);
+  color:#243832; border:1px solid #c7af8a; box-shadow:7px 9px 0 #141c22b3,9px 14px 18px #0005;
+}
+.station-card::before {
+  content:''; position:absolute; left:calc(50% - 61px); top:-11px; width:122px; height:21px;
+  background:#c8ad77b8; rotate:-5deg; clip-path:polygon(0 9%,100% 0,97% 100%,2% 93%,4% 66%,0 45%,4% 28%);
+}
+.station-card h1 { display:grid; gap:9px; margin:0; justify-content:center }
+.station-name { display:flex; justify-content:center; gap:4px; font:38px/1 "Passero One","IBM Plex Sans",sans-serif }
+.station-name span {
+  display:grid; place-items:center; min-width:34px; padding:4px 2px; rotate:-4deg;
+  background:#274657; color:#fcf0d0; box-shadow:1px 2px #453b3073;
+}
+.station-name span:nth-child(4n + 2) { font-family:"Cabin Sketch",sans-serif; background:#b74b3a; rotate:5deg }
+.station-name span:nth-child(4n + 3) { background:#e1b752; color:#283539; rotate:-2deg; border-radius:3px }
+.station-name span:nth-child(4n) { font-family:Sarpanch,sans-serif; background:#416754; rotate:3deg }
+.station-name + .station-name span:nth-child(even) { translate:0 2px }
+.station-card p { text-align:center; margin:13px 0 15px; font:22px/1.3 "Give You Glory","IBM Plex Sans",sans-serif }
+.station-card button {
+  display:flex; align-items:center; gap:8px; margin:auto; padding:8px 13px; color:#f7ecd3;
+  background:#294c51; border:1px solid #687f7b; box-shadow:2px 2px #263732; font-size:15px;
+}
+.shortcuts .pixel-icon { transform-origin:center; }
 @media(prefers-reduced-motion:no-preference) {
-  .dock .tile { transition:transform .14s ease }
+  .shortcuts .pixel-icon { animation:pixel-float 5s ease-in-out infinite; transition:transform .18s ease, filter .18s ease }
+  .shortcuts button:nth-child(3n+2) .pixel-icon { animation-delay:-1.6s }
+  .shortcuts button:nth-child(3n) .pixel-icon { animation-delay:-3.3s }
+  .shortcuts button:is(:hover,:focus-visible) .pixel-icon {
+    animation-play-state:paused; transform:perspective(200px) translateY(-5px) rotateY(-13deg) rotateX(7deg) scale(1.1);
+    filter:drop-shadow(4px 7px 0 #0a18234f)
+  }
+  .shortcuts button:active .pixel-icon { transform:scale(.92) }
+  .launcher { animation:launcher-enter .2s cubic-bezier(.2,.8,.25,1) }
 }
-@media(max-height:800px) {
-  .os-menu { font-size:18px; height:48px }
-  .shortcuts button { font-size:18px; width:186px }
-  .lights button { width:40px; height:42px }
-  .lights button::before { width:21px; height:21px }
-  .window-title-bar { height:50px; font-size:18px }
-}
+@keyframes pixel-float { 0%,100% { translate:0 0 } 50% { translate:0 -4px } }
+@keyframes launcher-enter { from { opacity:0; transform:perspective(500px) rotateX(-13deg) translateY(12px); transform-origin:bottom left } }
 
+.dock {
+  align-self:stretch; position:relative; flex:none; min-height:49px; padding:5px 6px; gap:7px;
+  color:#f6f3df; background:linear-gradient(#486577,#2c4a5d 13%,#26414e 80%,#1a2b37);
+  border-top:2px solid #a8bbc0; z-index:4; font-size:14px;
+}
+.dock button { position:relative }
+.dock .launch {
+  display:flex; align-items:center; justify-content:center; gap:7px; min-width:127px; align-self:stretch;
+  border:1px solid #d5e1b3; border-right-color:#213d33; border-bottom-color:#213d33; border-radius:3px;
+  background:linear-gradient(#759467,#496b45 50%,#345437); box-shadow:inset 1px 1px 1px #fff6;
+  font-size:18px; font-weight:bold; text-shadow:0 1px 1px #102e23;
+}
+.dock .launch[aria-expanded=true] { background:#294e43; box-shadow:inset 1px 2px 3px #162a26 }
+.launch span { font-size:11px; margin-left:3px }
+.running-apps { flex:1; min-width:0; display:flex; gap:4px; overflow-x:auto; overflow-y:hidden }
+.running-apps button {
+  display:flex; align-items:center; flex:0 1 160px; min-width:40px; padding:3px 7px; gap:7px;
+  border:1px solid #798e98; background:linear-gradient(#567385,#3b5769);
+  border-right-color:#1a333d; border-bottom-color:#132631; border-radius:2px; height:36px;
+}
+.running-apps button[aria-pressed=true] { background:#183745; border-color:#16323b; box-shadow:inset 1px 2px 3px #0d232b }
+.running-apps button > span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px }
+.running-apps .pixel-icon,.launcher .pixel-icon { width:28px; height:28px }
+.assistant { flex:none; position:relative; }
+.assistant .pixel-icon { width:34px; height:34px; }
+.assistant .tooltip { position:absolute; bottom:calc(100% + 12px); right:0; background:#ede9d5; color:#20343b; font-size:14px; padding:6px 8px; border:1px solid #465e65; white-space:nowrap; visibility:hidden; pointer-events:none }
+.assistant button:is(:hover,:focus-visible) .tooltip { visibility:visible }
+.assistant .chat { position:absolute; right:0; bottom:calc(100% + 10px) }
+.system-tray { display:flex; flex:none; align-items:center; gap:7px; padding:4px 10px; border:1px solid #74898f; border-top-color:#152e3f; border-left-color:#152e3f; background:#1e394a; font-size:13px }
+.system-tray > span:first-child { font-family:Plex,monospace; font-size:10px; color:#c5ddcf; letter-spacing:.3px }
+.system-tray > span:last-child { margin-left:5px; white-space:nowrap }
+.launcher {
+  position:absolute; bottom:calc(100% - 2px); left:5px; width:560px; color:#203340; background:#dedfce;
+  display:flex; flex-direction:column; max-height:645px;
+  border:2px solid #aebbba; border-right-color:#263e47; border-bottom-color:#263e47; box-shadow:4px -4px 18px #0006;
+}
+.launcher header { display:flex; align-items:center; gap:10px; padding:12px; color:#f5f5e8; background:linear-gradient(110deg,#18394b,#4b6878) }
+.launcher header strong { font:22px Sarpanch,"IBM Plex Sans",sans-serif }
+.launcher header small { margin-left:auto; color:#b9d0ca; font-size:12px }
+.launcher-apps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; padding:7px; overflow-y:auto }
+.launcher-apps h3 { grid-column:1/-1; margin:5px 6px 2px; border-bottom:1px solid #a0afa9; padding-bottom:2px; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; color:#52666b }
+.launcher-apps button { display:flex; align-items:center; gap:8px; padding:7px; color:#1f3540; text-align:left; font-size:13px; min-height:42px }
+.launcher-apps button:hover { color:#fff; background:#41687b }
+.launcher footer { display:flex; justify-content:flex-end; padding:6px; background:#aebfbb; border-top:1px solid #728782 }
+.launcher footer button { display:flex; align-items:center; gap:7px; padding:5px 8px }
+
+.os-window { border:2px solid #acc0bb; border-right-color:#2a414e; border-bottom-color:#2a414e; border-radius:3px; box-shadow:4px 6px 16px #0008 }
+.window-title-bar {
+  position:relative; gap:7px; height:34px; flex:none; padding:0 5px 0 10px; touch-action:none; color:#f1f4e9;
+  background:linear-gradient(#65757b,#435760); border-bottom:2px solid #192e3a; font-size:15px;
+}
+.window-title-bar[data-active=true] { background:linear-gradient(#56798d,#2c526a 45%,#254650) }
+.window-title-bar > strong { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600 }
+.window-title-bar .pixel-icon { width:24px; height:24px }
+.lights { gap:3px }
+.lights button { width:25px; height:25px; justify-content:center; color:#eef3ed; background:linear-gradient(#7795a3,#456173); border:1px solid #aabebd; border-right-color:#173343; border-bottom-color:#173343; border-radius:2px }
+.lights button:last-child { background:linear-gradient(#bb775f,#914e3e); border-color:#dbb5a0 #582e29 #582e29 #dbb5a0 }
+.lights svg { width:15px; height:15px; stroke-width:2.5 }
 .os-container[data-fullscreen=true] > :is(.os-menu,.dock) { display:none }
-
-.shortcuts { grid-template-rows:repeat(5, 1fr); grid-auto-flow:column; direction:rtl; gap:4px }
-.shortcuts button { direction:ltr; height:108px }
-.dock { gap:9px; padding:9px 12px 14px }
-.dock .tile { width:44px; height:44px; border-radius:12px }
-.dock .tile svg { width:24px; height:24px }
-.dock button[data-open=true]::after { left:19px }
-.dock > button:first-child .tooltip { left:0; transform:none }
 .os-container .window-body:has(.study) { zoom:1; overflow:hidden }
+
+.display-settings { background:#dddccd; color:#263943; min-height:100%; padding:18px 20px; font-family:"IBM Plex Sans",sans-serif }
+.display-settings h2 { margin:0 0 8px; font-size:22px }
+.display-settings p { margin:0 0 18px }
+.wallpaper-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+.wallpaper-options button { display:flex; flex-direction:column; gap:8px; padding:7px; background:#c1c8bf; color:#20343d; border:1px solid #f8faf2; border-right-color:#6b817d; border-bottom-color:#6b817d; text-align:left }
+.wallpaper-options button[aria-pressed=true] { outline:2px solid #315c73; background:#a6c5c7 }
+.wallpaper-preview { display:block; width:100%; aspect-ratio:4/3; border:1px solid #40565b }
+.mail-app { display:flex; flex-direction:column; gap:7px; min-height:100%; box-sizing:border-box; background:#e7e5d8; color:#223845; padding:12px 20px; font:15px/1.4 "IBM Plex Sans",sans-serif }
+.mail-app header { display:flex; align-items:center; gap:12px; padding-bottom:13px; border-bottom:1px solid #b8c0b8; margin-bottom:4px }
+.mail-app header strong { display:block; font-size:23px; font-weight:600 }
+.mail-app header small { color:#587077; font-size:14px }
+.mail-app label { display:grid; grid-template-columns:85px 1fr; align-items:center; font-weight:600 }
+.mail-app :is(input,textarea) {
+  appearance:none; color-scheme:light; min-width:0; padding:7px 9px; color:#253846; -webkit-text-fill-color:#253846;
+  background:#fcfcf5; caret-color:#253846; border:1px solid #829894; border-radius:2px; font:inherit; font-weight:400;
+}
+.mail-app :is(input,textarea):focus { background:#fff; border-color:#37677c; outline:1px solid #37677c !important; outline-offset:0 }
+.mail-app :is(input,textarea)::selection { background:#b8d5e2; color:#1d394a; -webkit-text-fill-color:#1d394a }
+.mail-app input:-webkit-autofill { -webkit-box-shadow:0 0 0 1000px #fcfcf5 inset; -webkit-text-fill-color:#253846 }
+.mail-app .mail-message { align-items:start; flex:1 }
+.mail-app textarea { resize:vertical; min-height:95px }
+.mail-app footer { display:flex; align-items:center; justify-content:flex-end; gap:14px; margin-top:8px }
+.mail-app footer button { display:flex; align-items:center; gap:7px; color:#fff; padding:8px 12px; background:#315b6e; border:1px solid #849e9f; border-radius:2px }
+.mail-app footer a { color:#30576b }
+.claw-app { height:100%; display:flex; flex-direction:column; background:#e0ded0; color:#213b45 }
+.claw-app > div { display:flex; justify-content:space-between; padding:6px 12px; align-items:center; gap:8px; font-size:14px; border-bottom:1px solid #859a96 }
+.claw-app a { display:flex; align-items:center; gap:5px; color:#244f65; font-weight:600; white-space:nowrap }
+.claw-app iframe { flex:1; min-height:300px; width:100%; border:0; background:#151a1f }
+.notes-app,.album-app { display:flex; flex-direction:column; min-height:100%; box-sizing:border-box; background:#e8e5d3; color:#263943; padding:13px; gap:12px; font:15px/1.4 "IBM Plex Sans",sans-serif }
+.notes-app header,.album-app header { display:flex; align-items:center; gap:10px; border-bottom:1px solid #b2bcb3; padding-bottom:8px }
+.notes-app header .pixel-icon { width:32px; height:32px }
+.notes-app header strong,.album-app header strong { font-size:20px }
+.notes-app header span,.album-app header span { margin-left:auto; color:#587077; font-size:13px }
+.notes-app textarea { flex:1; min-height:310px; resize:vertical; border:1px solid #9ba9a0; padding:12px; background:#fffdf3; color:#263943; caret-color:#263943; font:15px/1.6 Plex,monospace }
+.notes-app footer { color:#587077; font-size:13px }
+.album-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.album-grid button { display:flex; flex-direction:column; text-align:left; gap:7px; color:#263943; background:#d0d6c9; padding:7px; border:1px solid #a0b0a8 }
+.album-grid img { width:100%; aspect-ratio:4/3; object-fit:cover }
+.album-grid span { overflow-wrap:anywhere; font-size:13px }
+.album-review { display:flex; flex-direction:column; gap:10px }
+.album-review img { width:100%; max-height:360px; object-fit:contain; background:#1f343e }
+.album-review footer { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.album-review button,.album-review a { background:#315b6e; color:white; padding:6px 10px; border-radius:2px; text-decoration:none }

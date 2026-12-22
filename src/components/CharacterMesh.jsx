@@ -67,9 +67,10 @@ export default function CharacterMesh({ motion, playerState }) {
 
   useFrame(({ camera }, delta) => {
     const firstPerson = !playerState.photo && playerState.mode === 'fpp'
+    const atTerminal = firstPerson && playerState.isSitting && playerState.sitType === 'desk'
     model.visible = !playerState.photo?.settings.hide
     for (const {mesh,surface,invisible,helmet} of meshes)
-      mesh.material = firstPerson && helmet ? invisible : surface
+      mesh.material = atTerminal || (firstPerson && helmet) ? invisible : surface
     if (weapon.current) weapon.current.visible = playerState.hasCrowbar && !playerState.isSitting &&
       (!playerState.photo || playerState.photo.settings.pose === 'Current')
     if (playerState.photo) {

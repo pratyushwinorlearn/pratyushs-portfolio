@@ -4,6 +4,7 @@ import { PointerLockControls } from '@react-three/drei'
 import { useRapier } from '@react-three/rapier'
 import * as THREE from 'three'
 import { groundHeight, outsideRoom } from '../utils/lunarTerrain.js'
+import { TERMINAL_FOV, terminalView } from '../utils/workstation.js'
 
 const STAND_EYE_OFFSET = 0.72
 const CROUCH_EYE_OFFSET = 0.37
@@ -21,13 +22,15 @@ const TPP_MIN_DISTANCE = 0.5
 
 
 
-export default function CameraRig({ photo, playerState, rigidBodyRef, helmetEnabled, visorRef }) {
+export default function CameraRig({ photo, playerState, rigidBodyRef, helmetEnabled, visorRef, onTerminalReady, terminalOpen, playing }) {
   const { camera } = useThree()
   const { world, rapier } = useRapier()
   const currentDistance = useRef(TPP_MIN_DISTANCE)
 
   const isCrouching = useRef(false)
   const currentEyeOffset = useRef(STAND_EYE_OFFSET)
+  const desk = useRef({active:false,exit:false,time:0,position:new THREE.Vector3(),rotation:new THREE.Quaternion(),fov:75})
+  const deskRotation = useMemo(()=>new THREE.Quaternion().setFromEuler(new THREE.Euler(0,-Math.PI/2,0,'YXZ')),[])
 
   const [forward, headPos, dir, finalPos] = useMemo(() => Array.from({ length: 4 }, () => new THREE.Vector3()), [])
   
@@ -39,7 +42,7 @@ export default function CameraRig({ photo, playerState, rigidBodyRef, helmetEnab
   }, [camera])
 
   useEffect(() => {
-    if (photo) { isCrouching.current = false; return }
+    if (photo || terminalOpen || !playing) { isCrouching.current = false; return }
     const onKeyDown = (e) => {
       if (!e.repeat && e.code === 'KeyV') {
         playerState.mode = playerState.mode === 'fpp' ? 'tpp' : 'fpp'
@@ -61,13 +64,46 @@ export default function CameraRig({ photo, playerState, rigidBodyRef, helmetEnab
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [playerState, photo])
+  }, [playerState, photo, terminalOpen, playing])
 
   useFrame(({ gl }, delta) => {
-    const helmet = helmetEnabled && playerState.mode === 'fpp'
+    const deskFocus = playerState.mode === 'fpp' && playerState.isSitting && playerState.sitType === 'desk'
+    const helmet = helmetEnabled && playerState.mode === 'fpp' && !deskFocus
     gl.domElement.classList.toggle('helmet-camera', helmet)
     if (visorRef.current) visorRef.current.hidden = !helmet
     if (photo) return
+    const transition = desk.current
+    if (deskFocus) {
+      if (!transition.active) {
+        transition.active=true;transition.exit=false;transition.time=0
+        transition.position.copy(camera.position);transition.rotation.copy(camera.quaternion);transition.fov=camera.fov
+        playerState.terminalReady=false
+      }
+      playerState.touchLookDelta.x=playerState.touchLookDelta.y=0
+      const duration=matchMedia('(prefers-reduced-motion: reduce)').matches ? .12 : 1.5
+      if (playing || terminalOpen) transition.time=Math.min(duration,transition.time+Math.min(delta,.08))
+      const progress=THREE.MathUtils.smoothstep(transition.time,0,duration)
+      finalPos.fromArray(terminalView(camera.aspect))
+      camera.position.lerpVectors(transition.position,finalPos,progress)
+      camera.quaternion.slerpQuaternions(transition.rotation,deskRotation,progress)
+      camera.fov=THREE.MathUtils.lerp(transition.fov,TERMINAL_FOV,progress)
+      camera.updateProjectionMatrix()
+      currentDistance.current=TPP_MIN_DISTANCE
+      if (!playerState.terminalReady && transition.time===duration && playing) {
+        playerState.terminalReady=true
+        onTerminalReady()
+      }
+      return
+    }
+    if (transition.active) {
+      transition.active=false;transition.exit=true
+      playerState.terminalReady=false
+    }
+    if (camera.fov!==75) {
+      camera.fov=transition.exit ? THREE.MathUtils.damp(camera.fov,75,12,delta) : 75
+      if(Math.abs(camera.fov-75)<.01)camera.fov=75
+      camera.updateProjectionMatrix()
+    }
     // 🚨 Mobile Touch Look Math with Anti-Crash Fallbacks
     const deltaX = playerState.touchLookDelta?.x || 0
     const deltaY = playerState.touchLookDelta?.y || 0
@@ -124,7 +160,10 @@ export default function CameraRig({ photo, playerState, rigidBodyRef, helmetEnab
         headPos.addScaledVector(forward, reach)
       }
       if (!isNaN(headPos.x) && !isNaN(headPos.y) && !isNaN(headPos.z)) {
-        camera.position.copy(headPos)
+        if(transition.exit) {
+          camera.position.lerp(headPos,1-Math.exp(-12*delta))
+          if(camera.position.distanceToSquared(headPos)<.0001)transition.exit=false
+        } else camera.position.copy(headPos)
       }
       currentDistance.current = TPP_MIN_DISTANCE
       return
@@ -174,10 +213,13 @@ export default function CameraRig({ photo, playerState, rigidBodyRef, helmetEnab
     }
 
     if (!isNaN(finalPos.x) && !isNaN(finalPos.y) && !isNaN(finalPos.z)) {
-      camera.position.copy(finalPos)
+      if(transition.exit) {
+        camera.position.lerp(finalPos,1-Math.exp(-12*delta))
+        if(camera.position.distanceToSquared(finalPos)<.0001)transition.exit=false
+      } else camera.position.copy(finalPos)
     }
   })
 
   // 🚨 FIX: Ensure PointerLock is NEVER mounted on touch devices!
-  return !photo && !isTouchDevice ? <PointerLockControls /> : null
+  return !photo && !isTouchDevice && !terminalOpen ? <PointerLockControls /> : null
 }

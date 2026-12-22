@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { windowBounds } from '../utils/windowBounds'
 import { motion, AnimatePresence } from 'framer-motion'
-import { PenTool, Receipt, Swords, Library, Mic, Moon, Power, Folder, Terminal, Code, Briefcase, Mail, Search, FileText, Image as ImageIcon, X, Minus, Square, Award, Settings, Map as MapIcon, Bot, Send, MessageSquare, FileBadge } from 'lucide-react'
+import { PenTool, Receipt, Swords, Library, Mic, Moon, Power, Folder, Code, Briefcase, Mail, Search, FileText, Image as ImageIcon, X, Minus, Square, Award, Settings, Map as MapIcon, Bot, Send, MessageSquare, FileBadge, Film, Eye, AudioLines, Gamepad2, ExternalLink } from 'lucide-react'
 import { readChat } from '../utils/chat'
+import { wallpapers } from '../utils/wallpapers'
+import { desktopShortcuts } from '../utils/workstation'
+import { pixelIcon } from './pixelIcons'
 import './desktop.css'
 
 // Show the window immediately and paint its contents as soon as the chunk arrives.
@@ -28,6 +31,70 @@ const LinkedInClone = deferApp(() => import('./LinkedInClone'))
 const FileExplorer = deferApp(() => import('./FileExplorer'))
 const RibbonJourneyApp = deferApp(() => import('./RibbonJourneyApp'))
 const CertsApp = deferApp(() => import('./CertsApp'))
+
+function PixelIcon({id}) {
+  return <img className="pixel-icon" src={pixelIcon(id).src} alt="" draggable={false}/>
+}
+
+const contactAddress = 'pratyushqgis22@gmail.com'
+const appSections = ['Projects', 'Profile', 'Station', 'Games']
+function MailApp() {
+  function compose(e) {
+    e.preventDefault()
+    const fields = new FormData(e.currentTarget)
+    const body = fields.get('message') + '\n\nFrom ' + fields.get('name') + ' (' + fields.get('email') + ')'
+    window.location.href = 'mailto:' + contactAddress + '?subject=' + encodeURIComponent(fields.get('subject')) + '&body=' + encodeURIComponent(body)
+  }
+  return <form className="mail-app" autoComplete="off" onSubmit={compose}>
+    <header><PixelIcon id="mail"/><div><strong>New message</strong><small>Send a note to Pratyush</small></div></header>
+    <label>To <input value={contactAddress} readOnly/></label>
+    <label>Name <input name="name" autoComplete="off" required/></label>
+    <label>From <input name="email" type="email" autoComplete="off" required/></label>
+    <label>Subject <input name="subject" required/></label>
+    <label className="mail-message">Message <textarea name="message" required rows={4}/></label>
+    <footer><button type="submit"><Send size={17}/> Open in mail client</button><a href={'mailto:'+contactAddress}>Email directly</a></footer>
+  </form>
+}
+
+function ClawMachineApp() {
+  return <div className="claw-app">
+    <div><span>Claw Machine · Interactive UI project</span>
+      <a href="https://claw-machine-ui.vercel.app/" target="_blank" rel="noreferrer"><ExternalLink size={15}/> Open separately</a>
+    </div>
+    <iframe title="Pratyush's interactive claw machine" src="https://claw-machine-ui.vercel.app/" allow="fullscreen" loading="lazy"/>
+  </div>
+}
+
+function NotesApp() {
+  const [notes,setNotes] = useState(()=>{
+    try { return localStorage.getItem('portfolio.stationNotes') || '' } catch { return '' }
+  })
+  const [saved,setSaved] = useState(true)
+  function edit(value) {
+    setNotes(value)
+    try { localStorage.setItem('portfolio.stationNotes',value);setSaved(true) } catch { setSaved(false) }
+  }
+  return <div className="notes-app">
+    <header><PixelIcon id="notes"/><strong>Station Notes</strong><span>{saved?'Saved locally':'Session only'}</span></header>
+    <textarea aria-label="Station notes" spellCheck={false} value={notes} onChange={e=>edit(e.target.value)} placeholder="Write a mission note…" />
+    <footer>{notes.length} characters</footer>
+  </div>
+}
+
+function MissionAlbum({gallery}) {
+  const photos=[...gallery,{url:'/lunar-survey.jpg',name:'Lunar surface survey.jpg',size:'1600 × 900'}]
+  const [selected,setSelected]=useState(null)
+  return <div className="album-app">
+    <header><strong>Mission Album</strong><span>{gallery.length} captures · take photos with [ P ] outside the terminal</span></header>
+    {selected ? <div className="album-review">
+      <img src={selected.url} alt={selected.name}/>
+      <footer><button onClick={()=>setSelected(null)}>Back to album</button><span>{selected.size}</span>
+        <a href={selected.url} download={selected.name}>Download photo</a></footer>
+    </div> : <div className="album-grid">{photos.map(photo=><button key={photo.url} onClick={()=>setSelected(photo)}>
+      <img src={photo.url} alt="" loading="lazy"/><span>{photo.name}</span>
+    </button>)}</div>}
+  </div>
+}
 
 const FloatingRAGAssistant = React.memo(function FloatingRAGAssistant() {
   const [isOpen, setIsOpen] = useState(false);
@@ -184,7 +251,7 @@ const FloatingRAGAssistant = React.memo(function FloatingRAGAssistant() {
       </AnimatePresence>
 
       <button aria-label="Test Local RAG AI" aria-expanded={isOpen} onClick={toggle}>
-        <span className="tile"><MessageSquare size={28} /></span>
+        <PixelIcon id="assistant"/>
         <span className="tooltip">Test Local RAG AI</span>
       </button>
     </div>
@@ -193,50 +260,16 @@ const FloatingRAGAssistant = React.memo(function FloatingRAGAssistant() {
 
 // --- SETTINGS APP COMPONENT ---
 const SettingsApp = ({ currentWallpaper, setWallpaper }) => {
-  const themes = [
-    { id: 'default', name: 'Default OS Theme', type: 'image', value: 'url("/desktopwallpaper.png")' },
-    { id: 'flowers', name: 'Sisters\' Flower Art', type: 'image', value: null },
-    { id: 'cyber', name: 'Cyberpunk Neon', type: 'gradient', value: 'linear-gradient(135deg, #1a0010 0%, #ff2a5f 100%)' },
-    { id: 'matrix', name: 'Terminal Green', type: 'gradient', value: 'linear-gradient(135deg, #001a0a 0%, #00ffcc 100%)' },
-    { id: 'ocean', name: 'Deep Ocean', type: 'gradient', value: 'linear-gradient(135deg, #000a1a 0%, #0077b5 100%)' },
-    { id: 'void', name: 'Absolute Void', type: 'color', value: '#050505' }
-  ]
-
   return (
-    <div style={{ padding: '20px', color: '#fff', fontFamily: 'monospace' }}>
-      <h2 style={{ color: '#00ffcc', borderBottom: '1px solid #333', paddingBottom: '10px', marginTop: 0 }}>System Personalization</h2>
-      <p style={{ color: '#888', marginBottom: '20px' }}>Select a desktop background to apply immediately.</p>
-      
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '15px' }}>
-        {themes.map(theme => (
-          <div 
-            key={theme.id}
-            aria-disabled={!theme.value} onClick={() => theme.value && setWallpaper(theme.value)}
-            style={{
-              padding: '15px',
-              border: currentWallpaper === theme.value ? '2px solid #00ffcc' : '1px solid #333',
-              borderRadius: '8px',
-              backgroundColor: '#1a1a1a',
-              cursor: 'none',
-              transition: 'all 0.2s',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px'
-            }}
-          >
-            <div style={{ 
-              width: '100%', 
-              height: '80px', 
-              background: theme.value,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              borderRadius: '4px',
-              border: '1px solid #000'
-            }} />
-            <span style={{ fontSize: '0.9rem', color: currentWallpaper === theme.value ? '#00ffcc' : '#ccc' }}>
-              {theme.name}{!theme.value && ' (unavailable)'}
-            </span>
-          </div>
+    <div className="display-settings">
+      <h2>Display properties</h2>
+      <p>Choose a desktop background.</p>
+      <div className="wallpaper-options">
+        {wallpapers.map(theme => (
+          <button key={theme.name} aria-pressed={currentWallpaper === theme.value} onClick={() => setWallpaper(theme.value)}>
+            <span className="wallpaper-preview" style={{background:theme.value,backgroundSize:'cover',backgroundPosition:'center'}}/>
+            <span>{theme.name}</span>
+          </button>
         ))}
       </div>
     </div>
@@ -253,8 +286,9 @@ function Clock() {
   return <span>{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
 }
 
-export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
+export default function PortfolioOS({ closeUI, wallpaper, setWallpaper, gallery=[] }) {
   const [windows, setWindows] = useState([])
+  const [launcherOpen, setLauncherOpen] = useState(false)
   const desktopRef = useRef()
   useEffect(() => {
     const root = desktopRef.current
@@ -308,70 +342,74 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
 
   const desktopApps = React.useMemo(() => [
     { 
-      id: 'ai_interviewer', name: 'AI_Interviewer.exe', 
-      icon: <Terminal size={28} color="#fff" />, bg: 'linear-gradient(135deg, #8E2DE2 0%, #4A00E0 100%)',
+      id: 'ai_interviewer', name: 'AI_Interviewer.exe', section: 'Projects',
+      icon: <MessageSquare size={28} color="#fff" />,
       content: <Study id="persona" />
     },
     { 
-      id: 'multimodal_ai', name: 'Multimodal_AI.exe', 
-      icon: <Terminal size={28} color="#fff" />, bg: 'linear-gradient(135deg, #11998e 0%, #38ef7d 100%)',
+      id: 'multimodal_ai', name: 'Multimodal_AI.exe', section: 'Projects',
+      icon: <AudioLines size={28} color="#fff" />,
       content: <Study id="hatemm" />
     },
     { 
-      id: 'BlindNav', name: 'BlindNav.exe', 
-      icon: <Terminal size={28} color="#fff" />, bg: 'linear-gradient(135deg, #FF416C 0%, #FF4B2B 100%)',
+      id: 'BlindNav', name: 'BlindNav.exe', section: 'Projects',
+      icon: <Eye size={28} color="#fff" />,
       content: <Study id="blindnav" />
     },
     { 
-      id: 'movie_digger', name: 'Movie_Digger.exe', 
-      icon: <Terminal size={28} color="#fff" />, bg: 'linear-gradient(135deg, #f12711 0%, #f5af19 100%)',
+      id: 'movie_digger', name: 'Movie_Digger.exe', section: 'Projects',
+      icon: <Film size={28} color="#fff" />,
       content: <Study id="movie-digger" />
     },
     ...[
-      ['glyph', 'GLYPH', PenTool, '#363a42'],
-      ['receipt', 'ReceiptQA', Receipt, '#2a765d'],
-      ['combat', 'Adaptive Combat', Swords, '#af402f'],
-      ['rag', 'Portfolio RAG', Library, '#435bc1'],
-      ['echo', 'Project Echo', Mic, '#0c5177']
-    ].map(([id, name, Icon, bg]) => ({
-      id, name, bg, icon: <Icon size={28}/>, content: <Study id={id}/>
+      ['glyph', 'GLYPH', PenTool],
+      ['receipt', 'ReceiptQA', Receipt],
+      ['combat', 'Adaptive Combat', Swords],
+      ['rag', 'Portfolio RAG', Library],
+      ['echo', 'Project Echo', Mic]
+    ].map(([id, name, Icon]) => ({
+      id, name, section: 'Projects', icon: <Icon size={28}/>, content: <Study id={id}/>
     })),
+    {id:'claw',name:'Claw Machine',section:'Games',icon:<Gamepad2 size={28}/>,content:<ClawMachineApp/>},
     {
-      id: 'aws_badges', name: 'AWS_Cloud.exe', 
-      icon: <Award size={28} color="#fff" />, bg: 'linear-gradient(135deg, #FF9900 0%, #FFB03A 100%)', 
+      id: 'aws_badges', name: 'AWS_Cloud.exe', section: 'Profile',
+      icon: <Award size={28} color="#fff" />,
       content: <AwsApp /> 
     },
     { 
-      id: 'certs', name: 'Certifications.exe', 
-      icon: <FileBadge size={28} color="#fff" />, bg: 'linear-gradient(135deg, #FDB99B 0%, #CF8BF3 100%)', 
+      id: 'certs', name: 'Certifications.exe', section: 'Profile',
+      icon: <FileBadge size={28} color="#fff" />,
       content: <CertsApp /> 
     },
     { 
-      id: 'ribbon_journey', name: 'My_Journey.exe', 
-      icon: <MapIcon size={28} color="#fff" />, bg: 'linear-gradient(135deg, #8338ec 0%, #3a0ca3 100%)',
+      id: 'ribbon_journey', name: 'My_Journey.exe', section: 'Profile',
+      icon: <MapIcon size={28} color="#fff" />,
       content: <RibbonJourneyApp /> 
     },
     { 
-      id: 'github', name: 'GitHub', 
-      icon: <Code size={28} color="#fff" />, bg: 'linear-gradient(135deg, #2b3137 0%, #181c20 100%)', 
+      id: 'github', name: 'GitHub', section: 'Profile',
+      icon: <Code size={28} color="#fff" />,
       content: <GithubClone /> 
     },
     { 
-      id: 'linkedin', name: 'LinkedIn', 
-      icon: <Briefcase size={28} color="#fff" />, bg: 'linear-gradient(135deg, #0077b5 0%, #00a0dc 100%)', 
+      id: 'linkedin', name: 'LinkedIn', section: 'Profile',
+      icon: <Briefcase size={28} color="#fff" />,
       content: <LinkedInClone /> 
     },
     { 
-      id: 'file_explorer', name: 'Explorer.exe', 
-      icon: <Folder size={28} color="#fff" />, bg: 'linear-gradient(135deg, #ffc837 0%, #ff8008 100%)', 
+      id: 'file_explorer', name: 'Explorer.exe', section: 'Station',
+      icon: <Folder size={28} color="#fff" />,
       content: <FileExplorer /> 
     },
     { 
-      id: 'settings', name: 'Settings.exe', 
-      icon: <Settings size={28} color="#fff" />, bg: 'linear-gradient(135deg, #4b6cb7 0%, #182848 100%)', 
+      id: 'settings', name: 'Settings.exe', section: 'Station',
+      icon: <Settings size={28} color="#fff" />,
       content: <SettingsApp currentWallpaper={wallpaper} setWallpaper={setWallpaper} />
-    }
-  ], [wallpaper, setWallpaper])
+    },
+    {id:'mail',name:'Mail',section:'Station',icon:<Mail size={28}/>,content:<MailApp/>},
+    {id:'notes',name:'Station Notes',section:'Station',icon:<FileText size={28}/>,content:<NotesApp/>},
+    {id:'album',name:'Mission Album',section:'Station',icon:<ImageIcon size={28}/>,content:<MissionAlbum gallery={gallery}/>}
+  ], [wallpaper, setWallpaper, gallery])
 
   const searchableItems = [
     ...desktopApps,
@@ -388,6 +426,7 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
 
   function handleAppClick(app) {
     setSearchQuery('')
+    setLauncherOpen(false)
     const id = app.isFile ? 'file_explorer' : app.id
     if (windows.some(w => w.id === id)) return focusWindow(id)
     const offset = windows.length % 5 * 14
@@ -414,7 +453,6 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
   }
 
   const explorer = desktopApps.find(app => app.id === 'file_explorer')
-  const dock = [explorer, ...desktopApps.filter(app => app !== explorer)]
   const stopGlobalEvents = e => e.stopPropagation()
   const open = windows.map(w => ({ ...desktopApps.find(a => a.id === w.id), ...w }))
 
@@ -426,13 +464,15 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
         onClick={stopGlobalEvents}
         onKeyDown={e => {
           stopGlobalEvents(e)
-          if (e.key === 'Escape' && active?.isMaximized) toggleMaximize(active.id)
+          if (e.key === 'Escape') {
+            setLauncherOpen(false)
+            if (active?.isMaximized) toggleMaximize(active.id)
+          }
         }}
         onKeyUp={stopGlobalEvents}
       >
             <header className="os-menu">
-              <Moon fill="currentColor" size={21} />
-              <strong>{open.find(app => app.id === active?.id)?.name || 'Portfolio OS'}</strong>
+              <span className="os-brand"><Moon size={19} fill="currentColor"/> Portfolio<span className="os-brand-keycap">OS</span></span>
               <button onClick={() => handleAppClick(explorer)}>Files</button>
               <button onClick={() => handleAppClick(desktopApps.find(app => app.id === 'settings'))}>Settings</button>
               <button onClick={closeUI}><Power size={16}/> Disconnect</button>
@@ -465,18 +505,29 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
                     </div>
                   )}
                 </div>
-              <a href="mailto:pratyushqgis22@gmail.com" aria-label="Contact me"><Mail size={21}/></a>
-              <Clock />
+              <button onClick={()=>handleAppClick(desktopApps.find(app=>app.id==='mail'))} aria-label="Contact me"><Mail size={19}/></button>
             </header>
-            <div className="desktop" style={styles.desktop} onClick={() => setSearchQuery('')}>
+            <div className="desktop" style={styles.desktop} onClick={() => {setSearchQuery('');setLauncherOpen(false)}}>
               <div className="shortcuts">
-                {desktopApps.slice(0, 9).map(app => (
-                  <button key={app.id} onClick={() => handleAppClick(app)}>
-                    <span className="tile" style={{ background: app.bg }}>{app.icon}</span>
-                    {app.name}
+                {desktopShortcuts.map(([id,label]) => (
+                  <button key={id} onClick={() => handleAppClick(desktopApps.find(app => app.id === id))}>
+                    <PixelIcon id={id}/>
+                    <span>{label}</span>
                   </button>
                 ))}
               </div>
+
+              <section className="station-card" aria-label="Portfolio introduction">
+                <h1 aria-label="Shekhar Pratyush">
+                  {['SHEKHAR','PRATYUSH'].map(word => <span key={word} className="station-name" aria-hidden="true">
+                    {[...word].map((letter,index) => <span key={index}>{letter}</span>)}
+                  </span>)}
+                </h1>
+                <p>Engineering portfolio</p>
+                <button aria-expanded={launcherOpen} onClick={e => { e.stopPropagation(); setLauncherOpen(value => !value) }}>
+                  <Folder size={18}/> Browse applications
+                </button>
+              </section>
 
               {open.map((win) => (
                 <section key={win.id} id={"window-" + win.id} className="os-window" aria-label={win.name}
@@ -486,19 +537,19 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
                     transform: win.isMaximized ? 'none' : 'translate(' + win.x + 'px,' + win.y + 'px)',
                     zIndex: win.zIndex,
                     display: win.isMinimized ? 'none' : 'flex', flexDirection: 'column', 
-                    backgroundColor: '#1a1a1a', border: win.isMaximized ? 'none' : '1px solid #444', borderRadius: win.isMaximized ? '0px' : '8px',
-                    overflow: 'hidden', boxShadow: '0 10px 30px rgba(0,0,0,0.7)' 
+                    backgroundColor: '#1a1a1a', border: win.isMaximized ? 'none' : undefined,
+                    overflow: 'hidden'
                   }}
                   onPointerDownCapture={e => beginDrag(e, win)} onFocusCapture={() => focusWindow(win.id)}
                 >
-                  <div className="window-title-bar" onDoubleClick={e => { if (!e.target.closest('button')) toggleMaximize(win.id) }}>
+                  <div className="window-title-bar" data-active={active?.id===win.id} onDoubleClick={e => { if (!e.target.closest('button')) toggleMaximize(win.id) }}>
+                    <PixelIcon id={win.id}/>
+                    <strong>{win.name}</strong>
                     <div className="lights">
-                      <button aria-label="Close" onClick={() => setWindows(prev => prev.filter(w => w.id !== win.id))}><X /></button>
                       <button aria-label="Minimize" onClick={() => minimizeWindow(win.id)}><Minus /></button>
                       <button aria-label={win.isMaximized ? "Restore" : "Maximize"} onClick={() => toggleMaximize(win.id)}><Square /></button>
+                      <button aria-label="Close" onClick={() => setWindows(prev => prev.filter(w => w.id !== win.id))}><X /></button>
                     </div>
-                    {React.cloneElement(win.icon, { size: 16 })}
-                    <strong>{win.name}</strong>
                   </div>
 
                   <div className="window-body" style={{
@@ -521,16 +572,35 @@ export default function PortfolioOS({ closeUI, wallpaper, setWallpaper }) {
               ))}
             </div>
 
-            <nav className="dock" aria-label="Dock">
-              {dock.map(app => (
-                <button key={app.id} aria-label={app.name} data-open={windows.some(w => w.id === app.id)}
+            <nav className="dock" aria-label="Taskbar">
+              <button className="launch" aria-expanded={launcherOpen} onClick={()=>setLauncherOpen(value=>!value)}>
+                <Moon size={23} fill="currentColor"/> Launch <span>▴</span>
+              </button>
+              {launcherOpen && <div className="launcher">
+                <header><Moon size={24}/> <strong>Applications</strong><small>{desktopApps.length} apps</small></header>
+                <div className="launcher-apps">
+                  {appSections.map(title=><React.Fragment key={title}>
+                    <h3>{title}</h3>
+                    {desktopApps.filter(app=>app.section===title).map(app=><button key={app.id} onClick={()=>handleAppClick(app)}>
+                      <PixelIcon id={app.id}/>
+                      <span>{app.name.replace(/\.exe$/,'').replaceAll('_',' ')}</span>
+                    </button>)}
+                  </React.Fragment>)}
+                </div>
+                <footer><button onClick={closeUI}><Power size={17}/> Disconnect</button></footer>
+              </div>}
+              <div className="running-apps">
+              {open.map(app => (
+                <button key={app.id} aria-label={'Switch to '+app.name}
                   aria-pressed={active?.id === app.id}
                   onClick={() => active?.id === app.id ? minimizeWindow(app.id) : handleAppClick(app)}>
-                  <span className="tile" style={{ background: app.bg }}>{app.icon}</span>
-                  <span className="tooltip">{app.name}</span>
+                  <PixelIcon id={app.id}/>
+                  <span>{app.name.replace(/\.exe$/,'').replaceAll('_',' ')}</span>
                 </button>
               ))}
+              </div>
               <FloatingRAGAssistant />
+              <div className="system-tray"><span>CONNECTED</span><Clock/></div>
             </nav>
       </div>
     </div>
@@ -546,7 +616,7 @@ const styles = {
   osWrapper: {
     width: '100%', height: '100%', 
     display: 'flex', flexDirection: 'column',
-    fontFamily: '"Segoe UI", Tahoma, Geneva, Verdana, sans-serif',
+    fontFamily: '"IBM Plex Sans", sans-serif',
     color: '#fff', userSelect: 'none',
     overflow: 'clip', backgroundColor: '#000',
     cursor: 'none' 
@@ -559,10 +629,10 @@ const styles = {
   searchArea: { position: 'relative', display: 'flex', alignItems: 'center', width: '220px' },
   searchIcon: { position: 'absolute', left: '12px', pointerEvents: 'none', zIndex: 2 },
   searchInput: {
-    width: '100%', backgroundColor: '#1a1a1a', border: '1px solid #333',
-    borderRadius: '20px', padding: '6px 15px 6px 35px', color: '#fff',
-    fontFamily: '"Segoe UI", Tahoma, Geneva, Verdana, sans-serif',
-    fontSize: '0.85rem', outline: 'none', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.5)', cursor: 'none' 
+    width: '100%', backgroundColor: '#e1e7dc', border: '1px solid #172f3c',
+    borderRadius: '2px', padding: '6px 15px 6px 35px', color: '#142e39',
+    fontFamily: '"IBM Plex Sans", sans-serif',
+    fontSize: '0.85rem', outline: 'none', boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.3)', cursor: 'none'
   },
   searchDropdown: {
     position: 'absolute', top: '38px', right: 0, width: '285px',

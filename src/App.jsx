@@ -13,7 +13,7 @@ import Player from './components/Player.jsx'
 import CameraRig from './components/CameraRig.jsx'
 import { createPlayerState } from './utils/playerState.js'
 import { SUN_DIRECTION as sunlight, EARTH_DIRECTION } from './utils/lunarTerrain.js'
-import InteractiveChair from './components/InteractiveChair'
+import { stationLightMix } from './utils/workstation.js'
 import InteractiveSofa from './components/InteractiveSofa'
 import UserCursor from './components/UserCursor.jsx' 
 import InteractiveCrowbar from './components/InteractiveCrowbar.jsx'
@@ -131,6 +131,16 @@ function Earth({ playerState }) {
     </mesh>
   )
 }
+function StationAmbient({playerState}) {
+  const ambient = useRef()
+  useFrame(({ scene }, delta) => {
+    const blend=stationLightMix(playerState.photo?.camera?.position ?? playerState.position)
+    ambient.current.intensity = THREE.MathUtils.damp(ambient.current.intensity,.75+.75*blend,4,delta)
+    scene.environmentIntensity = THREE.MathUtils.damp(scene.environmentIntensity,.38+.62*blend,4,delta)
+  })
+  return <ambientLight ref={ambient} intensity={.75} />
+}
+
 function RoomWall() {
   const tex1 = useTexture('/india-today-intern.jpg')
   const tex2 = useTexture('/moon-texture.jpg')
@@ -220,22 +230,16 @@ function CreditsWhiteboard() {
   )
 }
 
-function UIManager({ playing, playerState, setIsUIOpen, setIsGalleryOpen, isUIOpen, isTouchDevice }) {
+function UIManager({ playing, playerState, setIsGalleryOpen, isUIOpen, isTouchDevice }) {
   useEffect(() => {
     if (isUIOpen) playerState.hasUsedTerminal = true;
   }, [isUIOpen, playerState]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if (!playing || isUIOpen || playerState.photo || e.target.closest?.('input,textarea,select,[contenteditable=true]')) return
       const key = e.key.toLowerCase()
       
-      if (key === 'i' && !e.repeat) {
-        if (playerState.isSitting && playerState.sitType === 'desk' && playerState.mode === 'fpp') {
-          if (document.pointerLockElement) document.exitPointerLock() 
-          setIsUIOpen(true) 
-        }
-      }
-
       if (key === 'f') {
         const dist = playerState.position.distanceTo(gallery)
         if (dist < 1.5 && !playerState.isSitting) {
@@ -253,34 +257,27 @@ function UIManager({ playing, playerState, setIsUIOpen, setIsGalleryOpen, isUIOp
         }
       }
 
-      if (['w', 'a', 's', 'd'].includes(key) && playerState.isSitting) {
-        const warning = document.getElementById('warning-message')
-        if (warning) {
-          warning.style.display = 'block'
-          if (window.movementWarningTimer) clearTimeout(window.movementWarningTimer)
-          window.movementWarningTimer = setTimeout(() => { warning.style.display = 'none' }, 2000)
-        }
-      }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => {
-      clearTimeout(window.movementWarningTimer)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [playerState, setIsUIOpen, setIsGalleryOpen])
+  }, [playerState, setIsGalleryOpen, playing, isUIOpen])
 
   useFrame(() => {
     if (playerState.photo) return
     const isGameActive = !isUIOpen && playing
 
     const prompt = document.getElementById('interact-prompt')
-    const canUseTerminal = playerState.isSitting && playerState.sitType === 'desk' && isGameActive
+    const seated = playerState.isSitting && isGameActive
     if (prompt) {
-      prompt.style.display = canUseTerminal ? 'block' : 'none'
-      if (canUseTerminal) {
-        setText(prompt, playerState.mode === 'fpp'
-          ? (isTouchDevice ? 'TAP [ OS ] TO INTERACT' : '[ I ] INTERACT WITH TERMINAL') 
-          : (isTouchDevice ? 'TAP [ V ] TO ENTER FPP MODE' : 'PRESS [ V ] TO ENTER FPP MODE TO INTERACT'))
+      prompt.style.display = seated ? 'block' : 'none'
+      if (seated) {
+        const stand = '[ E ] Stand up'
+        const terminal = playerState.mode === 'fpp'
+          ? 'Connecting… [ V ] Cancel'
+          : `[ ${isTouchDevice ? 'OS' : 'V'} ] Power on`
+        setText(prompt, playerState.sitType === 'desk' ? terminal + '  ·  ' + stand : stand)
       }
     }
 
@@ -311,8 +308,8 @@ function UIManager({ playing, playerState, setIsUIOpen, setIsGalleryOpen, isUIOp
       canDrop = playerState.hasCrowbar
 
       if (playerState.isSitting && playerState.sitType === 'desk') {
-        if (playerState.mode === 'fpp') {
-          showMobileAction = true; actionKey = 'i'; actionLabel = 'OS'; actionColor = '#ff2a5f';
+        if (playerState.mode !== 'fpp') {
+          showMobileAction = true; actionKey = 'v'; actionLabel = 'OS'; actionColor = '#00ffcc';
         }
       } else if (distToGallery < 1.5 && !playerState.isSitting) {
         showMobileAction = true; actionKey = 'f'; actionLabel = 'VIEW'; actionColor = '#ffb703';
@@ -321,7 +318,7 @@ function UIManager({ playing, playerState, setIsUIOpen, setIsGalleryOpen, isUIOp
       if (!playerState.hasSatDown) {
         showWelcomeText = true
         setText(welcomeHint, isTouchDevice ? 'OBJECTIVE: Approach the main desk and tap [ E ] to sit.' : 'OBJECTIVE: Approach the main desk and press [ E ] to sit.')
-      } else if (playerState.hasSatDown && playerState.hasUsedTerminal && !playerState.hasOpenedDoor) {
+      } else if (!playerState.isSitting && playerState.hasUsedTerminal && !playerState.hasOpenedDoor) {
         showWelcomeText = true
         setText(welcomeHint, isTouchDevice ? 'OBJECTIVE: Go to the door and tap [ E ] to open it.' : 'OBJECTIVE: Go to the door and press [ E ] to open it.')
       }
@@ -381,6 +378,7 @@ export default function App() {
   const rigidBodyRef = useRef(null)
   const colliderRef = useRef(null)
   const visorRef = useRef(null)
+  const gameCanvas = useRef(null)
   
   const [isUIOpen, setIsUIOpen] = useState(false)
   const [isGalleryOpen, setIsGalleryOpen] = useState(false) 
@@ -449,7 +447,15 @@ export default function App() {
     }
   }
 
-  const [showCameraHint, setShowCameraHint] = useState(false)
+  function closeTerminal() {
+    playerState.mode = 'tpp'
+    setIsUIOpen(false)
+    setIsLocked(null)
+    if (!isTouchDevice && gameCanvas.current && !document.pointerLockElement) {
+      try { gameCanvas.current.requestPointerLock()?.catch(() => setIsLocked(null)) }
+      catch { setIsLocked(null) }
+    }
+  }
 
   useEffect(() => {
     const checkTouchAndOrientation = () => {
@@ -481,17 +487,6 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    let timer;
-    if (isUIOpen && !isLocked) {
-      setShowCameraHint(true) 
-      timer = setTimeout(() => setShowCameraHint(false), 10000)
-    } else {
-      setShowCameraHint(false) 
-    }
-    return () => clearTimeout(timer)
-  }, [isUIOpen, isLocked])
-
-  useEffect(() => {
     const handleEsc = (e) => {
       if (playerState.photo || panel) return
       if (e.key === 'Escape' && hasLoaded && isLocked === null && !isUIOpen && !isGalleryOpen) setIsLocked(false)
@@ -502,14 +497,14 @@ export default function App() {
   }, [hasLoaded, isLocked, isUIOpen, isGalleryOpen, panel])
 
   useEffect(() => {
-    if (hasLoaded && !isUIOpen && !panel) return
+    if (hasLoaded && !isUIOpen && !panel && !isGalleryOpen && (isTouchDevice || isLocked!==false)) return
     // Ignore shortcuts even while the desktop itself (outside an input) has focus.
     const shield = e => {
-      if (!e.target.closest?.('#THE-MISSING-OS,.portfolio-panel')) e.stopImmediatePropagation()
+      if (e.key !== 'Escape' && !e.target.closest?.('#THE-MISSING-OS,.portfolio-panel')) e.stopImmediatePropagation()
     }
     window.addEventListener('keydown', shield, true)
     return () => window.removeEventListener('keydown', shield, true)
-  }, [isUIOpen, hasLoaded, panel])
+  }, [isUIOpen, hasLoaded, panel, isGalleryOpen, isTouchDevice, isLocked])
 
   const rotate = isTouchDevice && isPortrait && hasLoaded
   const {audio,enabled:audioEnabled,toggle:toggleAudio}=useSuitAudio(hasLoaded && !photo && !panel && !isUIOpen &&
@@ -611,11 +606,10 @@ export default function App() {
         </div>
       )}
 
-      {isUIOpen && !isLocked && !isTouchDevice && showCameraHint && (
-        <div style={{ position: 'absolute', top: '8%', left: '50%', transform: 'translateX(-50%)', color: '#ff2a5f', fontFamily: 'monospace', fontSize: '1rem', backgroundColor: 'rgba(0,0,0,0.85)', padding: '10px 20px', border: '1px solid #ff2a5f', borderRadius: '4px', zIndex: 100, pointerEvents: 'none', boxShadow: '0 0 10px rgba(255, 42, 95, 0.3)', animation: 'pulse 2s infinite', textAlign: 'center' }}>
-          Click outside the screen to move the camera <br/>
-          <span style={{ fontSize: '0.85rem', color: '#888' }}>Press [ ESC ] anytime to unlock cursor</span>
-        </div>
+      {isUIOpen && (
+        <button className="terminal-exit" onClick={closeTerminal}>
+          Disconnect · Return to room <span>{isTouchDevice ? 'Tap E to stand' : 'Press E to stand'}</span>
+        </button>
       )}
 
       {(isUIOpen || isGalleryOpen) && isLocked && !isTouchDevice && (
@@ -626,7 +620,7 @@ export default function App() {
       
       {!isUIOpen && !isGalleryOpen && (
         <div id="interact-prompt" style={cleanPromptStyle}>
-          [ I ] INTERACT WITH TERMINAL
+          [ V ] POWER ON
         </div>
       )}
 
@@ -640,19 +634,15 @@ export default function App() {
         OBJECTIVE: Approach the main desk and press [ E ] to sit.
       </div>
 
-      <div id="warning-message" style={{ ...cleanPromptStyle, top: '20%', bottom: 'auto', color: '#ff4444', borderColor: '#ff4444' }}>
-        {isTouchDevice ? 'TAP [ E ] TO STAND UP FIRST' : 'PRESS [ E ] TO STAND UP FIRST'}
-      </div>
-
       {!isTouchDevice && (
         <div id="drop-prompt" style={{ ...cleanPromptStyle, right: '5%', left: 'auto', transform: 'none' }}>
           [ G ] DROP CROWBAR
         </div>
       )}
 
-      {isLocked && !isUIOpen && !isGalleryOpen && !isTouchDevice && (
+      {isLocked !== false && !isUIOpen && !isGalleryOpen && !isTouchDevice && (
         <div style={{ position: 'absolute', bottom: '20px', right: '20px', color: 'rgba(255, 255, 255, 0.4)', fontFamily: 'monospace', fontSize: '0.85rem', zIndex: 50, pointerEvents: 'none' }}>
-          [ P ] Photo Mode　 [ ESC ] Controls Menu
+          {isLocked === null && 'Click scene to look around　'}[ P ] Photo Mode　 [ ESC ] Controls Menu
         </div>
       )}
 
@@ -664,9 +654,8 @@ export default function App() {
             <div style={{ textAlign: 'right', color: '#888' }}>[ Mouse ]</div><div>Look Around</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ Shift ]</div><div>Crouch / Sneak</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ Space ]</div><div>Jump</div>
-            <div style={{ textAlign: 'right', color: '#888' }}>[ V ]</div><div>Toggle Camera (FPP / TPP)</div>
+            <div style={{ textAlign: 'right', color: '#888' }}>[ V ]</div><div>Switch camera / Power on at desk</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ E ]</div><div>Sit / Stand / Open</div>
-            <div style={{ textAlign: 'right', color: '#888' }}>[ I ]</div><div>Access Terminal</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ F ]</div><div>View Gallery</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ P ]</div><div>Photo Mode</div>
             <div style={{ textAlign: 'right', color: '#888' }}>[ ESC ]</div><div>Pause / Release Mouse</div>
@@ -677,13 +666,13 @@ export default function App() {
 
       </div>
       <div ref={visorRef} className="helmet-visor" hidden aria-hidden="true" />
-      <Canvas onCreated={({ gl }) => gl.domElement.addEventListener('webglcontextlost', fail, { once: true })} shadows={graphics.shadowSize > 0} dpr={graphics.dpr} camera={{ fov: 75, near: 0.1, far: 2000 }}>
+      <Canvas onCreated={({ gl }) => {gameCanvas.current=gl.domElement;gl.domElement.addEventListener('webglcontextlost', fail, { once: true })}} shadows={graphics.shadowSize > 0} dpr={graphics.dpr} camera={{ fov: 75, near: 0.1, far: 2000 }}>
         <color attach="background" args={['#000000']} />
         
         <Suspense fallback={null}>
           <Environment preset="city" />
 
-          <UIManager playing={hasLoaded && isLocked !== false && !isGalleryOpen && !panel} playerState={playerState} setIsUIOpen={setIsUIOpen} setIsGalleryOpen={setIsGalleryOpen} isUIOpen={isUIOpen} isTouchDevice={isTouchDevice} />
+          <UIManager playing={hasLoaded && isLocked !== false && !isGalleryOpen && !panel} playerState={playerState} setIsGalleryOpen={setIsGalleryOpen} isUIOpen={isUIOpen} isTouchDevice={isTouchDevice} />
           
           <SkyboxModel />
           <Earth playerState={playerState} />
@@ -692,8 +681,7 @@ export default function App() {
           <AdaptiveDpr pixelated />
           <AdaptiveEvents />
           
-          <ambientLight intensity={1.5} />
-          <pointLight position={[0, 2.6, 0]} intensity={2} />
+          <StationAmbient playerState={playerState}/>
           <Sunlight key={graphics.shadowSize} direction={sunlight} playerState={playerState} shadowSize={graphics.shadowSize}/>
 
           <Physics gravity={[0, -9.81, 0]} paused={!!photo || !!panel || rotate || !hasLoaded || isUIOpen || isGalleryOpen || (isLocked === false && !isTouchDevice)}>
@@ -705,15 +693,18 @@ export default function App() {
             
             <RespawnTrigger rigidBodyRef={rigidBodyRef} playerState={playerState} />
             <CreditsWhiteboard />
-            <Room photo={!!photo} playerState={playerState} isUIOpen={isUIOpen} closeUI={() => setIsUIOpen(false)} />
-            <InteractiveChair photo={!!photo} playerState={playerState} rigidBodyRef={rigidBodyRef} />
+            <Room photo={!!photo} playerState={playerState} rigidBodyRef={rigidBodyRef}
+              playing={hasLoaded && !photo && !panel && !rotate && !isGalleryOpen && (isTouchDevice || isLocked!==false)}
+              isUIOpen={isUIOpen} closeUI={closeTerminal} gallery={gallery.current}/>
             <InteractiveSofa photo={!!photo} playerState={playerState} rigidBodyRef={rigidBodyRef} />
             
             <InteractiveCrowbar photo={!!photo} playerState={playerState} />
             
             <Player playerState={playerState} rigidBodyRef={rigidBodyRef} colliderRef={colliderRef} />
             <CameraRig playerState={playerState} rigidBodyRef={rigidBodyRef} photo={!!photo || !!panel}
-              visorRef={visorRef} helmetEnabled={hasLoaded && !photo && !panel && !isUIOpen && !isGalleryOpen && !rotate}/>
+              terminalOpen={isUIOpen} playing={hasLoaded && !isGalleryOpen && (isTouchDevice || isLocked!==false)}
+              visorRef={visorRef} helmetEnabled={hasLoaded && !photo && !panel && !isUIOpen && !isGalleryOpen && !rotate}
+              onTerminalReady={()=>{if(document.pointerLockElement)document.exitPointerLock();setIsUIOpen(true)}}/>
             {photo && <photo.Viewfinder session={photo.session} playerState={playerState} body={rigidBodyRef}/>}
           </Physics>
         </Suspense>

@@ -12,7 +12,7 @@ PortfolioOS is a personal portfolio built as an explorable lunar station. Visito
 
 | Experience | How to access it |
 | --- | --- |
-| Immersive station | Walk to the desk, press **E** to sit, switch to first person with **V**, then press **I** |
+| Immersive station | Press **E** to sit at the desk, then **V** to power on. You can also click the screen or tower button when nearby. On touch, sit with **E**, then tap **OS**. |
 | Project quick access | Select **Quick access** or press **K** from the scene |
 | Graphics quality | Select **Graphics** or press **O** |
 | Photo Mode | Press **P** during gameplay |
@@ -24,7 +24,7 @@ Quick access presents the same case studies as the terminal, along with the rés
 
 ### Portfolio OS
 
-The station's monitor contains a macOS-inspired desktop with independently scrollable project applications. Case studies combine repository evidence, architecture summaries, verified metrics, diagrams, screenshots and on-demand demonstrations.
+The station's retro CRT runs PortfolioOS. Use the launcher or search to open project case studies, draft a message in Mail, or play Claw Machine. Station Notes saves in your browser, and Mission Album shows photos from your current visit. Use Settings to switch wallpapers.
 
 | Project | Area |
 | --- | --- |
@@ -54,8 +54,8 @@ Photo Mode provides a free or orbital camera, adjustable field of view, depth of
 | --- | --- |
 | WASD / mouse | Move and look |
 | Space / Shift | Jump and crouch |
-| V | Switch between first and third person |
-| E / I | Interact and access the terminal |
+| V | Switch between first and third person, or connect to the terminal while seated at the desk |
+| E | Sit, stand, or open the station door |
 | F | View the station gallery when nearby |
 | K / O | Project quick access and graphics settings |
 | P / Esc | Photo Mode and controls menu |

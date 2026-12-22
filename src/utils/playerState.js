@@ -6,6 +6,7 @@ export function createPlayerState() {
     headOffset: new THREE.Vector3(0, .57, 0),
     contacts: [],
     mode: 'tpp',
+    terminalReady: false,
     
     // 🚨 REQUIRED FOR MOBILE: Prevents the NaN Black Screen crash!
     moveVector: { x: 0, y: 0 },
